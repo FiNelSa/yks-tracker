@@ -1,0 +1,42 @@
+package com.example.yks.ui
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.Composable
+
+enum class Lang(val code: String, val label: String) { EN("en", "English"), TR("tr", "Türkçe") }
+val LocalLang = compositionLocalOf { Lang.EN }
+
+/** Wrap any English UI text in tr("..."); in Turkish mode it is looked up below, and unknown text is shown as-is. */
+@Composable
+fun tr(s: String): String = if (LocalLang.current == Lang.TR) TR_DICT[s] ?: s else s
+
+private val TR_DICT = mapOf(
+    "Stats" to "İstatistikler", "Add Exam" to "Sınav Ekle", "Topics" to "Konular", "Settings" to "Ayarlar",
+    "Logged questions" to "Kayıtlı sorular", "Delete this exam?" to "Bu sınav silinsin mi?", "Delete" to "Sil", "Cancel" to "İptal",
+    "and its logged questions will be removed. This can't be undone." to "ve kayıtlı soruları silinecek. Bu işlem geri alınamaz.",
+    "skipped" to "atlandı",
+    "Language" to "Dil", "Topic set" to "Konu seti", "Maarif topics" to "Maarif konuları", "Old YKS topics" to "Eski YKS konuları",
+    "Old YKS = the topic lists before Maarif" to "Eski YKS = Maarif öncesi konu listeleri",
+    "Appearance" to "Görünüm", "Custom colour" to "Özel renk", "Dark mode" to "Karanlık mod", "Add exam input" to "Sınav girişi yöntemi",
+    "Swipe" to "Kaydır", "Buttons" to "Butonlar", "Optic form" to "Optik form",
+    "No exams yet. Open Add Exam and go through your first mock." to "Henüz sınav yok. Sınav Ekle'yi açıp ilk denemeni gir.",
+    "Latest net" to "Son net", "Best" to "En iyi", "Average" to "Ortalama", "exams" to "sınav",
+    "Where you lose the most net" to "En çok net kaybettiğin yerler",
+    "A wrong costs 1.25, a blank costs 1.0" to "Bir yanlış 1,25, bir boş 1,0 net götürür",
+    "Exams" to "Sınavlar", "w" to "y", "b" to "b", "Net" to "Net", "correct" to "doğru", "wrong" to "yanlış", "blank" to "boş",
+    "Delete this exam" to "Bu sınavı sil", "Section" to "Ders", "C" to "D", "W" to "Y", "B" to "B",
+    "AYT Sayısal (draft topic list)" to "AYT Sayısal (taslak konu listesi)", "covered" to "işlendi", "No topics listed yet" to "Henüz konu eklenmedi",
+    "No logged questions." to "Kayıtlı soru yok.", "Q" to "S",
+    "Step 1" to "Adım 1", "Step 2" to "Adım 2", "to review" to "incelenecek",
+    "↑ correct   → wrong   ← blank" to "↑ doğru   → yanlış   ← boş", "Tap the result" to "Sonucu seç",
+    "Correct" to "Doğru", "Wrong" to "Yanlış", "Blank" to "Boş", "Undo last" to "Sonuncuyu geri al",
+    "→ log   ← skip for later" to "→ kaydet   ← sonraya", "Log it now or skip for later" to "Şimdi kaydet ya da sonraya bırak",
+    "Log" to "Kaydet", "Skip" to "Atla", "Exam name" to "Sınav adı", "e.g. TYT mock 3" to "örn. TYT deneme 3", "Save exam" to "Sınavı kaydet",
+    "Turkish" to "Türkçe", "Social" to "Sosyal", "Math" to "Matematik", "Science" to "Fen",
+    "All blank" to "Tümü boş", "All correct" to "Tümü doğru", "All wrong" to "Tümü yanlış",
+    "answered" to "cevaplandı", "swipe sideways to change lesson" to "ders değiştirmek için yana kaydır",
+    "Continue to review" to "İncelemeye geç", "unanswered" to "cevapsız",
+    "Clock" to "Saat", "Calendar" to "Takvim", "24-hour clock" to "24 saat biçimi", "Studying" to "Çalışıyor", "hours" to "saat",
+    "Today" to "Bugün", "Start studying" to "Çalışmaya başla", "Stop" to "Durdur", "Study time" to "Çalışma süresi",
+    "No exams on this day" to "Bu gün sınav yok", "h" to "sa", "min" to "dk",
+    "Pause" to "Duraklat", "Resume" to "Devam et", "Paused" to "Duraklatıldı", "Hold to stop" to "Durdurmak için basılı tut"
+)

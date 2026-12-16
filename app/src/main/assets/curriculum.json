@@ -1,0 +1,1560 @@
+{
+"version": "v2",
+"curricula": {
+"maarif": {
+"TYT": [
+{
+"id": "tr",
+"name": {
+"en": "Turkish",
+"tr": "Türkçe"
+},
+"questions": 40,
+"topics": [
+[
+"Literature and Communication",
+"Edebiyat ve İletişim"
+],
+[
+"Text Types",
+"Metin Türleri"
+],
+[
+"Poetry",
+"Şiir Bilgisi"
+],
+[
+"Story",
+"Hikâye"
+],
+[
+"Travel Writing",
+"Gezi"
+],
+[
+"Novel",
+"Roman"
+],
+[
+"Periods of Turkish Literature",
+"Türk Edebiyatının Dönemleri"
+],
+[
+"Poetry: Rhyme and Refrain",
+"Şiir Bilgisi: Kafiye, Redif"
+],
+[
+"Koşuk, Koşma, Bent and Kavuştak",
+"Koşuk, Koşma, Bent ve Kavuştak"
+],
+[
+"Fairy Tale",
+"Masal"
+],
+[
+"Noun, Adjective, Noun Phrases",
+"İsim, Sıfat, Tamlamalar"
+],
+[
+"Ghazal",
+"Gazel"
+],
+[
+"Divan Literature: Verse Forms",
+"Divan Edebiyatı: Nazım Biçimleri"
+],
+[
+"Modern Turkish Poetry",
+"Modern Türk Şiiri"
+],
+[
+"Pronoun, Preposition, Conjunction, Interjection",
+"Zamir, Edat, Bağlaç ve Ünlem"
+],
+[
+"Epic, Mesnevi, Fable",
+"Destan, Mesnevi, Fabl"
+],
+[
+"Folk Literature",
+"Halk Edebiyatı"
+],
+[
+"Adverb, Verb",
+"Zarf, Fiil"
+],
+[
+"Dede Korkut",
+"Dede Korkut"
+],
+[
+"Tanzimat",
+"Tanzimat"
+],
+[
+"National Literature",
+"Milli Edebiyat"
+],
+[
+"Verbals",
+"Fiilimsi"
+]
+]
+},
+{
+"id": "hist",
+"name": {
+"en": "History",
+"tr": "Tarih"
+},
+"questions": 5,
+"topics": [
+[
+"History Science",
+"Tarih Bilimi"
+],
+[
+"Ancient Civilizations",
+"Eski Çağ Medeniyetleri"
+],
+[
+"Medieval Civilizations",
+"Orta Çağ Medeniyetleri"
+],
+[
+"From Turkestan to Türkiye",
+"Türkistan'dan Türkiye'ye"
+],
+[
+"Ottoman: Principality to State",
+"Beylikten Devlete Osmanlı"
+],
+[
+"Ottoman: World State",
+"Cihan Devleti Osmanlı"
+]
+]
+},
+{
+"id": "geo",
+"name": {
+"en": "Geography",
+"tr": "Coğrafya"
+},
+"questions": 5,
+"topics": [
+[
+"Geography Science",
+"Coğrafya Bilimi"
+],
+[
+"Map Literacy",
+"Harita Okuryazarlığı"
+],
+[
+"Climate System",
+"İklim Sistemi"
+],
+[
+"Population Dynamics",
+"Nüfus Dinamikleri"
+],
+[
+"Economic Activities",
+"Ekonomik Faaliyetler"
+],
+[
+"Disasters",
+"Afetler"
+],
+[
+"Regions, Countries and Global Links",
+"Bölgeler, Ülkeler ve Küresel Bağlantılar"
+],
+[
+"Geographic Perspective",
+"Coğrafi Bakış"
+],
+[
+"Spatial Info Technologies",
+"Mekânsal Bilgi Teknolojileri"
+],
+[
+"Natural Systems",
+"Doğal Sistemler ve Süreçler"
+],
+[
+"Human Systems",
+"Beşerî Sistemler ve Süreçler"
+],
+[
+"Economic Activities and Impacts",
+"Ekonomik Faaliyetler ve Etkileri"
+],
+[
+"Disasters and Sustainable Environment",
+"Afetler ve Sürdürülebilir Çevre"
+]
+]
+},
+{
+"id": "phil",
+"name": {
+"en": "Philosophy",
+"tr": "Felsefe"
+},
+"questions": 5,
+"topics": [
+[
+"Nature of Philosophy",
+"Felsefenin Doğası"
+],
+[
+"Philosophy, Logic, Argumentation",
+"Felsefe, Mantık ve Argümantasyon"
+],
+[
+"Philosophy of Being",
+"Varlık Felsefesi"
+],
+[
+"Philosophy of Knowledge",
+"Bilgi Felsefesi"
+],
+[
+"Ethics",
+"Ahlak Felsefesi"
+],
+[
+"Aesthetics",
+"Estetik ve Sanat Felsefesi"
+],
+[
+"Political Philosophy",
+"Siyaset Felsefesi"
+],
+[
+"Philosophy of Religion",
+"Din Felsefesi"
+],
+[
+"Philosophy of Science",
+"Bilim Felsefesi"
+]
+]
+},
+{
+"id": "rel",
+"name": {
+"en": "Religious Culture",
+"tr": "Din Kültürü"
+},
+"questions": 5,
+"topics": []
+},
+{
+"id": "math",
+"name": {
+"en": "Mathematics",
+"tr": "Matematik"
+},
+"questions": 40,
+"topics": [
+[
+"Exponents",
+"Üslü Sayılar"
+],
+[
+"Radicals",
+"Köklü Sayılar"
+],
+[
+"Sets",
+"Sayı Kümeleri"
+],
+[
+"Absolute Value",
+"Mutlak Değer"
+],
+[
+"Operation Properties",
+"İşlem Özellikleri"
+],
+[
+"Logic",
+"Mantık"
+],
+[
+"Algebraic Expressions",
+"Cebirsel İfadeler"
+],
+[
+"Linear Function",
+"Doğrusal Fonksiyon"
+],
+[
+"Piecewise Function",
+"Parçalı Fonksiyon"
+],
+[
+"Absolute Value Function",
+"Mutlak Değer Fonksiyonu"
+],
+[
+"Linear Equations/Inequalities",
+"Doğrusal Denklem ve Eşitsizlikler"
+],
+[
+"Absolute Value Equations",
+"Mutlak Değerli Denklem ve Eşitsizlikler"
+],
+[
+"Triangle Angles and Sides",
+"Üçgende Açı ve Kenar"
+],
+[
+"Congruence and Similarity",
+"Eşlik ve Benzerlik"
+],
+[
+"Algorithms",
+"Algoritma"
+],
+[
+"Statistics",
+"İstatistik"
+],
+[
+"Probability",
+"Olasılık"
+],
+[
+"Right-Triangle Trigonometry",
+"Dik Üçgende Trigonometrik Oranlar ve Özdeşlikler"
+],
+[
+"Auxiliary Elements in Triangle",
+"Üçgende Yardımcı Elemanlar"
+],
+[
+"Triangle Area",
+"Üçgende Alan"
+],
+[
+"Sine/Cosine Rules",
+"Sinüs ve Kosinüs Teoremleri"
+],
+[
+"Statistical Research Process",
+"İstatistiksel Araştırma Süreci"
+],
+[
+"Prime Factors/Divisors",
+"Asal Çarpanlar ve Bölenler"
+],
+[
+"GCD-LCM",
+"EBOB - EKOK"
+],
+[
+"Divisibility",
+"Bölünebilme"
+],
+[
+"Functions on Real Numbers",
+"Gerçek Sayılarda Tanımlı Fonksiyonlar"
+],
+[
+"Quadratic Functions",
+"Karesel Fonksiyonlar"
+],
+[
+"Square-Root Functions",
+"Karekök Fonksiyonlar"
+],
+[
+"Rational Functions",
+"Rasyonel Fonksiyonlar"
+],
+[
+"Inverse Functions",
+"Ters Fonksiyonlar"
+],
+[
+"Equations and Inequalities",
+"Denklem ve Eşitsizlikler"
+],
+[
+"Counting Strategies",
+"Sayma Stratejileri"
+],
+[
+"Conditional Probability and Bayes",
+"Koşullu Olasılık ve Bayes Teoremi"
+],
+[
+"Analytic Algorithm Structure",
+"Algoritmik Yapı / Analitik İnceleme"
+]
+]
+},
+{
+"id": "phy",
+"name": {
+"en": "Physics",
+"tr": "Fizik"
+},
+"questions": 7,
+"topics": [
+[
+"Intro to Physics",
+"Fizik Bilimine Giriş"
+],
+[
+"Vectors",
+"Vektörler"
+],
+[
+"Motion Types",
+"Hareket ve Hareket Türleri"
+],
+[
+"Pressure",
+"Basınç"
+],
+[
+"Heat and Temperature",
+"Isı ve Sıcaklık"
+],
+[
+"Constant-Velocity Motion",
+"Sabit Hızlı Hareket"
+],
+[
+"1D Constant Velocity",
+"Bir Boyutta Sabit Hızlı Hareket"
+],
+[
+"Free Fall",
+"Serbest Düşme"
+],
+[
+"2D Constant Velocity",
+"İki Boyutta Sabit Hızlı Hareket"
+],
+[
+"Work-Energy-Power",
+"İş - Enerji ve Güç"
+],
+[
+"Electricity",
+"Elektrik"
+],
+[
+"Waves",
+"Dalgalar"
+]
+]
+},
+{
+"id": "chem",
+"name": {
+"en": "Chemistry",
+"tr": "Kimya"
+},
+"questions": 7,
+"topics": [
+[
+"Chemistry Is Life",
+"Kimya Hayattır"
+],
+[
+"Periodic Table",
+"Periyodik Tablo"
+],
+[
+"Interactions",
+"Etkileşimler"
+],
+[
+"Sustainability",
+"Sürdürülebilirlik"
+],
+[
+"Chemical Reactions",
+"Kimyasal Tepkimeler"
+],
+[
+"Mole Concept",
+"Mol Kavramı"
+],
+[
+"Gases",
+"Gazlar"
+],
+[
+"Solutions",
+"Çözeltiler"
+]
+]
+},
+{
+"id": "bio",
+"name": {
+"en": "Biology",
+"tr": "Biyoloji"
+},
+"questions": 6,
+"topics": [
+[
+"Biology Science",
+"Biyoloji Bilimi"
+],
+[
+"Scientific Method",
+"Bilim, Bilimsel Yöntem"
+],
+[
+"Common Traits of Life",
+"Canlıların Ortak Özellikleri"
+],
+[
+"Classification",
+"Canlıların Sınıflandırılması"
+],
+[
+"Molecules",
+"Moleküller"
+],
+[
+"Cell",
+"Hücre"
+],
+[
+"Transport Across Membrane",
+"Hücre Zarından Madde Geçişi"
+],
+[
+"Importance of Energy",
+"Enerjinin Önemi"
+],
+[
+"Photosynthesis-Chemosynthesis",
+"Fotosentez - Kemosentez"
+],
+[
+"Digestion",
+"Sindirim"
+],
+[
+"Cellular Respiration",
+"Hücresel Solunum"
+],
+[
+"Fermentation",
+"Fermantasyon"
+],
+[
+"Ecosystem",
+"Ekosistem"
+],
+[
+"Community and Population",
+"Komünite ve Popülasyon"
+],
+[
+"Matter and Energy Flow",
+"Madde ve Enerji Akışı"
+],
+[
+"Matter Cycles",
+"Madde Döngüleri"
+],
+[
+"Ecology",
+"Ekoloji"
+]
+]
+}
+],
+"AYT_SAY": [
+{
+"id": "amath",
+"name": {
+"en": "AYT Mathematics",
+"tr": "AYT Matematik"
+},
+"questions": 40,
+"topics": [
+[
+"Quantities and Changes",
+"Nicelikler ve Değişimler"
+],
+[
+"Mathematics of Change",
+"Değişimin Matematiği"
+],
+[
+"Geometric Shapes and Solids",
+"Geometrik Şekiller ve Cisimler"
+],
+[
+"Statistics and Ready Data",
+"İstatistik ve Hazır Veriler"
+],
+[
+"Algebra (grade 9-10 base)",
+"Cebir (9-10. sınıf temeli)"
+],
+[
+"Functions",
+"Fonksiyonlar"
+],
+[
+"Analytic Geometry",
+"Analitik Geometri"
+],
+[
+"Probability Basics",
+"Olasılık Temelleri"
+]
+]
+},
+{
+"id": "aphy",
+"name": {
+"en": "AYT Physics",
+"tr": "AYT Fizik"
+},
+"questions": 14,
+"topics": [
+[
+"Force and Motion (11)",
+"Kuvvet ve Hareket (11)"
+],
+[
+"Electromagnetism",
+"Elektrik ve Manyetizma"
+],
+[
+"Matter and Optics",
+"Madde ve Optik"
+],
+[
+"Force and Motion (12)",
+"Kuvvet ve Hareket (12)"
+],
+[
+"Energy",
+"Enerji"
+],
+[
+"Waves",
+"Dalgalar"
+],
+[
+"Matter and Nature",
+"Madde ve Doğa"
+]
+]
+},
+{
+"id": "achem",
+"name": {
+"en": "AYT Chemistry",
+"tr": "AYT Kimya"
+},
+"questions": 13,
+"topics": [
+[
+"Energy",
+"Enerji"
+],
+[
+"Reaction Rate",
+"Tepkime Hızı"
+],
+[
+"Equilibrium",
+"Denge"
+],
+[
+"Acid-Base",
+"Asit-Baz"
+],
+[
+"Solubility",
+"Çözünürlük"
+],
+[
+"Sustainability",
+"Sürdürülebilirlik"
+],
+[
+"Redox-Electrochemistry",
+"Redoks-Elektrokimya"
+],
+[
+"Organic Chemistry",
+"Organik Kimya"
+],
+[
+"Green Chemistry",
+"Yeşil Kimya"
+]
+]
+},
+{
+"id": "abio",
+"name": {
+"en": "AYT Biology",
+"tr": "AYT Biyoloji"
+},
+"questions": 13,
+"topics": [
+[
+"Response and Homeostasis",
+"Tepki ve Homeostazi"
+],
+[
+"Reproduction",
+"Üreme"
+],
+[
+"Genes",
+"Gen"
+],
+[
+"Life, Organization, Energy and Ecology Basics",
+"Yaşam, Organizasyon, Enerji ve Ekoloji Temelleri"
+]
+]
+}
+]
+},
+"classic": {
+"TYT": [
+{
+"id": "tr",
+"name": {
+"en": "Turkish",
+"tr": "Türkçe"
+},
+"questions": 40,
+"topics": [
+[
+"Word Meaning",
+"Sözcükte Anlam"
+],
+[
+"Sentence Meaning",
+"Cümlede Anlam"
+],
+[
+"Paragraph Meaning",
+"Paragrafta Anlam"
+],
+[
+"Phonetics",
+"Ses Bilgisi"
+],
+[
+"Spelling Rules",
+"Yazım Kuralları"
+],
+[
+"Punctuation",
+"Noktalama İşaretleri"
+],
+[
+"Word Structure",
+"Sözcükte Yapı"
+],
+[
+"Parts of Speech",
+"Sözcük Türleri"
+],
+[
+"Sentence Elements",
+"Cümlenin Ögeleri"
+],
+[
+"Sentence Types",
+"Cümle Türleri"
+],
+[
+"Expression Errors",
+"Anlatım Bozuklukları"
+],
+[
+"Verbal Reasoning",
+"Sözel Mantık ve Akıl Yürütme"
+]
+]
+},
+{
+"id": "hist",
+"name": {
+"en": "History",
+"tr": "Tarih"
+},
+"questions": 5,
+"topics": [
+[
+"History Science and First Civilizations",
+"Tarih Bilimi ve İlk Uygarlıklar"
+],
+[
+"Early Turkic States",
+"İlk Türk Devletleri"
+],
+[
+"Islamic History and Civilization",
+"İslam Tarihi ve Uygarlığı"
+],
+[
+"Turkish-Islamic States",
+"Türk-İslam Devletleri"
+],
+[
+"Ottoman Foundation and Rise",
+"Osmanlı Kuruluş ve Yükselme"
+],
+[
+"Ottoman Stagnation and Decline",
+"Osmanlı Duraklama ve Gerileme"
+],
+[
+"Ottoman Dissolution",
+"Osmanlı Dağılma Dönemi"
+],
+[
+"War of Independence",
+"Kurtuluş Savaşı"
+],
+[
+"Atatürk's Principles and Reforms",
+"Atatürk İlkeleri ve İnkılapları"
+],
+[
+"Contemporary Turkish and World History",
+"Çağdaş Türk ve Dünya Tarihi"
+]
+]
+},
+{
+"id": "geo",
+"name": {
+"en": "Geography",
+"tr": "Coğrafya"
+},
+"questions": 5,
+"topics": [
+[
+"Nature and Humans",
+"Doğa ve İnsan"
+],
+[
+"Shape and Movements of Earth",
+"Dünya'nın Şekli ve Hareketleri"
+],
+[
+"Geographic Location",
+"Coğrafi Konum"
+],
+[
+"Map Skills",
+"Harita Bilgisi"
+],
+[
+"Atmosphere and Temperature",
+"Atmosfer ve Sıcaklık"
+],
+[
+"Climates",
+"İklimler"
+],
+[
+"Pressure and Winds",
+"Basınç ve Rüzgârlar"
+],
+[
+"Humidity and Precipitation",
+"Nem ve Yağış"
+],
+[
+"Internal and External Forces",
+"İç ve Dış Kuvvetler"
+],
+[
+"Water, Soil and Vegetation",
+"Su, Toprak ve Bitki Varlığı"
+],
+[
+"Population and Migration",
+"Nüfus ve Göç"
+],
+[
+"Settlement",
+"Yerleşme"
+],
+[
+"Economic Activities",
+"Ekonomik Faaliyetler"
+],
+[
+"Regions and Countries",
+"Bölgeler ve Ülkeler"
+],
+[
+"Natural Disasters",
+"Doğal Afetler"
+],
+[
+"Environment and Society",
+"Çevre ve Toplum"
+]
+]
+},
+{
+"id": "phil",
+"name": {
+"en": "Philosophy",
+"tr": "Felsefe"
+},
+"questions": 5,
+"topics": [
+[
+"Understanding Philosophy",
+"Felsefeyi Tanıma"
+],
+[
+"Philosophy of Knowledge",
+"Bilgi Felsefesi"
+],
+[
+"Philosophy of Being",
+"Varlık Felsefesi"
+],
+[
+"Ethics",
+"Ahlak Felsefesi"
+],
+[
+"Philosophy of Art",
+"Sanat Felsefesi"
+],
+[
+"Philosophy of Religion",
+"Din Felsefesi"
+],
+[
+"Political Philosophy",
+"Siyaset Felsefesi"
+],
+[
+"Philosophy of Science",
+"Bilim Felsefesi"
+]
+]
+},
+{
+"id": "rel",
+"name": {
+"en": "Religious Culture",
+"tr": "Din Kültürü"
+},
+"questions": 5,
+"topics": [
+[
+"Knowledge and Belief",
+"Bilgi ve İnanç"
+],
+[
+"Worship",
+"İbadet"
+],
+[
+"Morality and Values",
+"Ahlak ve Değerler"
+],
+[
+"Prophet Muhammad",
+"Hz. Muhammed"
+],
+[
+"Revelation and Reason",
+"Vahiy ve Akıl"
+],
+[
+"Key Concepts in the Qur'an",
+"Kur'an'da Bazı Temel Kavramlar"
+],
+[
+"Interpretations in Islamic Thought",
+"İslam Düşüncesinde Yorumlar"
+]
+]
+},
+{
+"id": "math",
+"name": {
+"en": "Mathematics",
+"tr": "Matematik"
+},
+"questions": 40,
+"topics": [
+[
+"Basic Concepts",
+"Temel Kavramlar"
+],
+[
+"Number Digits",
+"Sayı Basamakları"
+],
+[
+"Division and Divisibility",
+"Bölme ve Bölünebilme"
+],
+[
+"GCD-LCM",
+"EBOB-EKOK"
+],
+[
+"Rational Numbers",
+"Rasyonel Sayılar"
+],
+[
+"Simple Inequalities",
+"Basit Eşitsizlikler"
+],
+[
+"Absolute Value",
+"Mutlak Değer"
+],
+[
+"Exponents",
+"Üslü Sayılar"
+],
+[
+"Radicals",
+"Köklü Sayılar"
+],
+[
+"Factoring",
+"Çarpanlara Ayırma"
+],
+[
+"Ratio and Proportion",
+"Oran-Orantı"
+],
+[
+"Solving Equations",
+"Denklem Çözme"
+],
+[
+"Number Problems",
+"Sayı Problemleri"
+],
+[
+"Fraction Problems",
+"Kesir Problemleri"
+],
+[
+"Age Problems",
+"Yaş Problemleri"
+],
+[
+"Work and Pool Problems",
+"İşçi-Havuz Problemleri"
+],
+[
+"Motion Problems",
+"Hareket Problemleri"
+],
+[
+"Percent, Profit and Loss Problems",
+"Yüzde-Kâr-Zarar Problemleri"
+],
+[
+"Mixture Problems",
+"Karışım Problemleri"
+],
+[
+"Sets",
+"Kümeler"
+],
+[
+"Logic",
+"Mantık"
+],
+[
+"Functions",
+"Fonksiyonlar"
+],
+[
+"Polynomials",
+"Polinomlar"
+],
+[
+"Quadratic Equations",
+"2. Dereceden Denklemler"
+],
+[
+"Permutation and Combination",
+"Permütasyon-Kombinasyon"
+],
+[
+"Probability",
+"Olasılık"
+],
+[
+"Data, Tables and Graphs",
+"Veri-Tablo-Grafik"
+],
+[
+"Angles in Lines and Triangles",
+"Doğruda ve Üçgende Açılar"
+],
+[
+"Special Triangles",
+"Özel Üçgenler"
+],
+[
+"Triangle Area",
+"Üçgende Alan"
+],
+[
+"Polygons and Quadrilaterals",
+"Çokgenler ve Dörtgenler"
+],
+[
+"Circle and Disk",
+"Çember ve Daire"
+],
+[
+"Analytic Geometry",
+"Analitik Geometri"
+],
+[
+"Solid Figures",
+"Katı Cisimler"
+]
+]
+},
+{
+"id": "phy",
+"name": {
+"en": "Physics",
+"tr": "Fizik"
+},
+"questions": 7,
+"topics": [
+[
+"Intro to Physics",
+"Fizik Bilimine Giriş"
+],
+[
+"Matter and Its Properties",
+"Madde ve Özellikleri"
+],
+[
+"Motion and Force",
+"Hareket ve Kuvvet"
+],
+[
+"Work, Power and Energy",
+"İş, Güç ve Enerji"
+],
+[
+"Heat and Temperature",
+"Isı ve Sıcaklık"
+],
+[
+"Pressure and Buoyancy",
+"Basınç ve Kaldırma Kuvveti"
+],
+[
+"Electrostatics",
+"Elektrostatik"
+],
+[
+"Electric Current",
+"Elektrik Akımı"
+],
+[
+"Magnetism",
+"Manyetizma"
+],
+[
+"Waves",
+"Dalgalar"
+],
+[
+"Optics",
+"Optik"
+]
+]
+},
+{
+"id": "chem",
+"name": {
+"en": "Chemistry",
+"tr": "Kimya"
+},
+"questions": 7,
+"topics": [
+[
+"Chemistry as a Science",
+"Kimya Bilimi"
+],
+[
+"Atom and Periodic System",
+"Atom ve Periyodik Sistem"
+],
+[
+"Interactions Between Chemical Species",
+"Kimyasal Türler Arası Etkileşimler"
+],
+[
+"States of Matter",
+"Maddenin Halleri"
+],
+[
+"Nature and Chemistry",
+"Doğa ve Kimya"
+],
+[
+"Basic Laws of Chemistry",
+"Kimyanın Temel Kanunları"
+],
+[
+"Mole Concept",
+"Mol Kavramı"
+],
+[
+"Chemical Calculations",
+"Kimyasal Hesaplamalar"
+],
+[
+"Mixtures",
+"Karışımlar"
+],
+[
+"Acids, Bases and Salts",
+"Asitler, Bazlar ve Tuzlar"
+],
+[
+"Chemistry and Electricity",
+"Kimya ve Elektrik"
+],
+[
+"Chemistry Is Everywhere",
+"Kimya Her Yerde"
+]
+]
+},
+{
+"id": "bio",
+"name": {
+"en": "Biology",
+"tr": "Biyoloji"
+},
+"questions": 6,
+"topics": [
+[
+"Common Traits of Life",
+"Canlıların Ortak Özellikleri"
+],
+[
+"Basic Components of Living Things",
+"Canlıların Temel Bileşenleri"
+],
+[
+"Cell and Organelles",
+"Hücre ve Organeller"
+],
+[
+"Transport Across Membranes",
+"Madde Geçişleri"
+],
+[
+"Classification of Life",
+"Canlıların Sınıflandırılması"
+],
+[
+"Cell Division",
+"Hücre Bölünmeleri"
+],
+[
+"Heredity",
+"Kalıtım"
+],
+[
+"Ecosystem",
+"Ekosistem"
+]
+]
+}
+],
+"AYT_SAY": [
+{
+"id": "amath",
+"name": {
+"en": "AYT Mathematics",
+"tr": "AYT Matematik"
+},
+"questions": 40,
+"topics": [
+[
+"Functions",
+"Fonksiyonlar"
+],
+[
+"Polynomials",
+"Polinomlar"
+],
+[
+"Quadratic Equations and Inequalities",
+"İkinci Dereceden Denklem ve Eşitsizlikler"
+],
+[
+"Parabola",
+"Parabol"
+],
+[
+"Complex Numbers",
+"Karmaşık Sayılar"
+],
+[
+"Trigonometry",
+"Trigonometri"
+],
+[
+"Logarithm",
+"Logaritma"
+],
+[
+"Sequences and Series",
+"Diziler ve Seriler"
+],
+[
+"Limits and Continuity",
+"Limit ve Süreklilik"
+],
+[
+"Derivatives",
+"Türev"
+],
+[
+"Integrals",
+"İntegral"
+],
+[
+"Permutation, Combination, Binomial",
+"Permütasyon, Kombinasyon, Binom"
+],
+[
+"Probability",
+"Olasılık"
+],
+[
+"Geometry: Triangles",
+"Geometri: Üçgenler"
+],
+[
+"Geometry: Polygons",
+"Geometri: Çokgenler"
+],
+[
+"Geometry: Circle",
+"Geometri: Çember"
+],
+[
+"Analytic Geometry",
+"Analitik Geometri"
+],
+[
+"Solid Geometry",
+"Katı Geometri"
+]
+]
+},
+{
+"id": "aphy",
+"name": {
+"en": "AYT Physics",
+"tr": "AYT Fizik"
+},
+"questions": 14,
+"topics": [
+[
+"Vectors",
+"Vektörler"
+],
+[
+"Force and Motion",
+"Kuvvet ve Hareket"
+],
+[
+"Relative Motion",
+"Bağıl Hareket"
+],
+[
+"Projectile Motion",
+"Atışlar"
+],
+[
+"Work, Power and Energy",
+"İş, Güç ve Enerji"
+],
+[
+"Impulse and Momentum",
+"İtme ve Momentum"
+],
+[
+"Torque and Equilibrium",
+"Tork ve Denge"
+],
+[
+"Electric Field and Potential",
+"Elektrik Alan ve Potansiyel"
+],
+[
+"Magnetism and Induction",
+"Manyetizma ve İndüksiyon"
+],
+[
+"Circular Motion and Gravitation",
+"Çembersel Hareket ve Kütle Çekim"
+],
+[
+"Simple Harmonic Motion",
+"Basit Harmonik Hareket"
+],
+[
+"Wave Mechanics",
+"Dalga Mekaniği"
+],
+[
+"Atomic and Modern Physics",
+"Atom ve Modern Fizik"
+]
+]
+},
+{
+"id": "achem",
+"name": {
+"en": "AYT Chemistry",
+"tr": "AYT Kimya"
+},
+"questions": 13,
+"topics": [
+[
+"Modern Atomic Theory",
+"Modern Atom Teorisi"
+],
+[
+"Gases",
+"Gazlar"
+],
+[
+"Liquid Solutions",
+"Sıvı Çözeltiler"
+],
+[
+"Energy in Reactions",
+"Kimyasal Tepkimelerde Enerji"
+],
+[
+"Reaction Rates",
+"Kimyasal Tepkimelerde Hız"
+],
+[
+"Chemical Equilibrium",
+"Kimyasal Denge"
+],
+[
+"Acid-Base Equilibrium",
+"Asit-Baz Dengesi"
+],
+[
+"Solubility Equilibrium",
+"Çözünürlük Dengesi"
+],
+[
+"Electrochemistry",
+"Kimya ve Elektrik"
+],
+[
+"Organic Chemistry",
+"Organik Kimya"
+]
+]
+},
+{
+"id": "abio",
+"name": {
+"en": "AYT Biology",
+"tr": "AYT Biyoloji"
+},
+"questions": 13,
+"topics": [
+[
+"Nervous System",
+"Sinir Sistemi"
+],
+[
+"Endocrine System",
+"Endokrin Sistem"
+],
+[
+"Sense Organs",
+"Duyu Organları"
+],
+[
+"Support and Movement",
+"Destek ve Hareket Sistemi"
+],
+[
+"Digestive System",
+"Sindirim Sistemi"
+],
+[
+"Circulation and Immunity",
+"Dolaşım ve Bağışıklık"
+],
+[
+"Respiratory System",
+"Solunum Sistemi"
+],
+[
+"Excretory System",
+"Boşaltım Sistemi"
+],
+[
+"Reproduction and Development",
+"Üreme ve Gelişim"
+],
+[
+"Gene to Protein",
+"Genden Proteine"
+],
+[
+"Energy Conversions in Living Things",
+"Canlılarda Enerji Dönüşümü"
+],
+[
+"Plant Biology",
+"Bitki Biyolojisi"
+],
+[
+"Community and Population Ecology",
+"Komünite ve Popülasyon Ekolojisi"
+]
+]
+}
+]
+}
+}
+}

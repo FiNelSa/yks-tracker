@@ -1,0 +1,212 @@
+package com.example.yks.ui
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.example.yks.data.*
+import kotlinx.coroutines.launch
+
+data class Slot(val sectionId: String, val sectionName: String, val number: Int)
+
+enum class InputMode(val label: String) { SWIPE("Swipe"), BUTTONS("Buttons"), OPTIC("Optic form") }
+
+/** Exam progress lives here (owned by the app shell) so switching tabs mid-exam loses nothing. */
+class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
+    val answers = mutableStateListOf<Outcome?>().apply { repeat(n) { add(null) } }   // index = slot, null = not answered yet
+    val reviews = mutableStateMapOf<Int, Review>()
+    var ri by mutableStateOf(0)
+    var confirmed by mutableStateOf(false)            // optic form: "Continue to review" pressed
+    var name by mutableStateOf("")                   // exam name typed on the final screen
+    var mode by mutableStateOf(initialMode); private set
+    var persist: (InputMode) -> Unit = {}
+    fun changeMode(m: InputMode) { mode = m; persist(m) }
+    fun reset() { for (i in answers.indices) answers[i] = null; reviews.clear(); ri = 0; confirmed = false; name = "" }
+}
+
+/** Optic-form pages: the four TYT booklets in answer-sheet order. */
+private val OPTIC_PAGES = listOf(
+    "Turkish" to setOf("tr"), "Social" to setOf("hist", "geo", "phil", "rel"),
+    "Math" to setOf("math"), "Science" to setOf("phy", "chem", "bio"))
+
+private data class OpticSection(val id: String, val name: String, val indices: List<Int>)
+private data class OpticPage(val title: String, val sections: List<OpticSection>, val indices: List<Int>)
+
+/**
+ * Step 1: answer every question (swipe, buttons, or the optic form). Step 2: each wrong/blank -> log / skip.
+ * Swipe: up=correct, right=wrong, left=blank; right=log, left=skip. Step 2 uses buttons unless the mode is Swipe.
+ */
+@Composable
+fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, List<Pair<Slot, QuestionResult>>) -> Unit) {
+    val a = st.answers
+    val next = a.indexOfFirst { it == null }
+    val optic = st.mode == InputMode.OPTIC
+    val swipe = st.mode == InputMode.SWIPE
+    val complete = next == -1 && (!optic || st.confirmed)
+    val toReview = remember(complete) { if (complete) slots.indices.filter { a[it] != Outcome.CORRECT } else emptyList() }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            InputMode.values().forEach { m -> FilterChip(st.mode == m, { st.changeMode(m) }, { Text(tr(m.label)) }) }
+        }
+        Spacer(Modifier.height(12.dp))
+        when {
+            !complete && optic -> OpticForm(slots, st, Modifier.weight(1f))
+            !complete -> {
+                val s = slots[next]
+                Text("${tr("Step 1")} · ${a.count { it != null } + 1}/${slots.size}", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(16.dp))
+                val title = "${s.sectionName} #${s.number}"
+                if (swipe) {
+                    SwipeCard(next, setOf(Dir.UP, Dir.LEFT, Dir.RIGHT), { d ->
+                        a[next] = when (d) { Dir.UP -> Outcome.CORRECT; Dir.RIGHT -> Outcome.WRONG; Dir.LEFT -> Outcome.BLANK }
+                    }) { QCard(title, tr("↑ correct   → wrong   ← blank")) }
+                } else {
+                    QCard(title, tr("Tap the result"))
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        Button({ a[next] = Outcome.CORRECT }, Modifier.weight(1f)) { Text(tr("Correct")) }
+                        Button({ a[next] = Outcome.WRONG }, Modifier.weight(1f)) { Text(tr("Wrong")) }
+                        Button({ a[next] = Outcome.BLANK }, Modifier.weight(1f)) { Text(tr("Blank")) }
+                    }
+                }
+                if (a.any { it != null }) TextButton({ a[a.indexOfLast { it != null }] = null }) { Text(tr("Undo last")) }
+            }
+            st.ri < toReview.size -> {
+                val i = toReview[st.ri]; val s = slots[i]
+                Text("${tr("Step 2")} · ${st.ri + 1}/${toReview.size} ${tr("to review")}", style = MaterialTheme.typography.labelLarge)
+                Spacer(Modifier.height(16.dp))
+                val title = "${s.sectionName} #${s.number} (${tr(a[i]!!.name.lowercase())})"
+                if (swipe) {
+                    SwipeCard(st.ri, setOf(Dir.LEFT, Dir.RIGHT), { d ->
+                        st.reviews[i] = if (d == Dir.RIGHT) Review.LOGGED else Review.SKIPPED; st.ri++
+                    }) { QCard(title, tr("→ log   ← skip for later")) }
+                } else {
+                    QCard(title, tr("Log it now or skip for later"))
+                    Spacer(Modifier.height(16.dp))
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        Button({ st.reviews[i] = Review.LOGGED; st.ri++ }, Modifier.weight(1f)) { Text(tr("Log")) }
+                        OutlinedButton({ st.reviews[i] = Review.SKIPPED; st.ri++ }, Modifier.weight(1f)) { Text(tr("Skip")) }
+                    }
+                }
+            }
+            else -> {
+                val c = a.count { it == Outcome.CORRECT }; val w = a.count { it == Outcome.WRONG }
+                Text("${tr("Net")}: ${"%.2f".format(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
+                Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
+                Spacer(Modifier.height(12.dp))
+                Button({ onDone(st.name.trim(), slots.indices.map { slots[it] to QuestionResult(examId = 0, sectionId = slots[it].sectionId,
+                    number = slots[it].number, outcome = a[it]!!, review = st.reviews[it] ?: Review.NONE) }) },
+                    enabled = st.name.isNotBlank()) { Text(tr("Save exam")) }
+            }
+        }
+    }
+}
+
+/** Answer sheet: swipe sideways between Turkish / Social / Math / Science; tap C, W or B per question or fill a page at once. */
+@Composable
+private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
+    val look = LocalLook.current
+    val pages = remember(slots) {
+        OPTIC_PAGES.mapNotNull { (title, ids) ->
+            val grouped = slots.indices.filter { slots[it].sectionId in ids }.groupBy { slots[it].sectionId }
+            if (grouped.isEmpty()) null else {
+                val sections = grouped.map { (id, indices) -> OpticSection(id, slots[indices.first()].sectionName, indices) }
+                OpticPage(title, sections, sections.flatMap { it.indices })
+            }
+        }
+    }
+    val pager = rememberPagerState { pages.size }
+    val scope = rememberCoroutineScope()
+    val left = st.answers.count { it == null }
+
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth()) {
+            pages.forEachIndexed { i, p ->
+                val sel = pager.currentPage == i
+                Text(tr(p.title), Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = 2.dp),
+                    style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                    color = if (sel) look.accent else look.text.copy(alpha = 0.6f))
+            }
+        }
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.weight(1f),
+            pageSpacing = 12.dp,
+            key = { pages[it].title }
+        ) { pageIndex ->
+            val page = pages[pageIndex]
+            fun fill(outcome: Outcome) = page.indices.forEach { st.answers[it] = outcome }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+                item(key = "answered", contentType = "status") {
+                    Text("${page.indices.count { st.answers[it] != null }} / ${page.indices.size} ${tr("answered")} · ${tr("swipe sideways to change lesson")}",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                item(key = "bulk-actions", contentType = "actions") {
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton({ fill(Outcome.BLANK) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All blank"), maxLines = 1) }
+                        OutlinedButton({ fill(Outcome.CORRECT) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All correct"), maxLines = 1) }
+                        OutlinedButton({ fill(Outcome.WRONG) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All wrong"), maxLines = 1) }
+                    }
+                }
+                page.sections.forEach { section ->
+                    item(key = "section-${section.id}", contentType = "section-heading") {
+                        Text(section.name, style = MaterialTheme.typography.titleMedium)
+                    }
+                    section.indices.forEach { index ->
+                        val slot = slots[index]
+                        item(key = "question-${slot.sectionId}-${slot.number}", contentType = "question") {
+                            val answer = st.answers[index]
+                            Glass(Modifier.fillMaxWidth(), radius = 18.dp) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${slot.number}", Modifier.width(40.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                        Bubble(tr("C"), answer == Outcome.CORRECT) { st.answers[index] = Outcome.CORRECT }
+                                        Bubble(tr("W"), answer == Outcome.WRONG) { st.answers[index] = Outcome.WRONG }
+                                        Bubble(tr("B"), answer == Outcome.BLANK) { st.answers[index] = Outcome.BLANK }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Button({ st.confirmed = true }, Modifier.fillMaxWidth(), enabled = left == 0) {
+            Text(if (left == 0) tr("Continue to review") else "$left ${tr("unanswered")}")
+        }
+    }
+}
+
+@Composable private fun Bubble(label: String, selected: Boolean, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val bg by animateColorAsState(if (selected) look.accent else look.accent.copy(alpha = 0f), tween(150), label = "bubble")
+    Box(Modifier.size(38.dp).clip(CircleShape).background(bg).border(1.5.dp, look.accent, CircleShape).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Text(label, color = if (selected) (if (look.dark) Color.Black else Color.White) else look.text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable private fun QCard(title: String, hint: String) =
+    Glass(Modifier.fillMaxWidth().height(240.dp)) {
+        Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
+            Text(title, style = MaterialTheme.typography.headlineSmall); Spacer(Modifier.height(12.dp)); Text(hint)
+        }
+    }

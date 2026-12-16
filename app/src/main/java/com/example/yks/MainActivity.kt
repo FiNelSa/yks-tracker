@@ -1,0 +1,250 @@
+package com.example.yks
+import android.annotation.SuppressLint
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.core.content.edit
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.*
+import java.time.LocalDate
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.room.Room
+import androidx.room.withTransaction
+import com.example.yks.data.*
+import com.example.yks.ui.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/** Menu (bottom island on phones, side rail on tablets). To add a menu: one line here + one branch in the `when` below. */
+private enum class Tab(val title: String, val icon: ImageVector) {
+    STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add),
+    TOPICS("Topics", Icons.Default.CheckCircle), CLOCK("Clock", ClockIcon),
+    CALENDAR("Calendar", Icons.Default.DateRange), SETTINGS("Settings", Icons.Default.Settings)
+}
+/** What is on screen; AnimatedContent animates whenever this changes. */
+private data class Screen(val tab: Tab, val examDate: Long? = null, val topicId: String? = null, val logged: Boolean = false)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val db = Room.databaseBuilder(this, AppDb::class.java, "yks.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val prefs = getSharedPreferences("yks", MODE_PRIVATE)
+        val order = listOf("tr", "hist", "geo", "phil", "rel", "math", "phy", "chem", "bio")   // Turkish, Social, Math, Science
+
+        setContent {
+            var hue by remember { mutableStateOf(prefs.getFloat("hue", 210f)) }
+            var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+            var lang by remember { mutableStateOf(Lang.valueOf(prefs.getString("lang", "EN")!!)) }
+            var cur by remember { mutableStateOf(prefs.getString("cur", "maarif")!!) }   // "maarif" or "classic"
+            val tyt = remember(lang, cur) { Curriculum.sections(this@MainActivity, "TYT", cur, lang.code) }
+            val topicSections = remember(lang, cur) { tyt + Curriculum.sections(this@MainActivity, "AYT_SAY", cur, lang.code) }
+            val names = remember(tyt) { tyt.associate { it.id to it.name } }
+            val slots = remember(tyt) { tyt.sortedBy { order.indexOf(it.id) }.flatMap { s -> (1..s.questions).map { Slot(s.id, s.name, it) } } }
+            var tab by remember { mutableStateOf(Tab.STATS) }
+            var openDate by remember { mutableStateOf<Long?>(null) }
+            var openTopic by remember { mutableStateOf<String?>(null) }
+            var exams by remember { mutableStateOf<List<ExamStat>>(emptyList()) }
+            var logged by remember { mutableStateOf(0) }
+            var reload by remember { mutableStateOf(0) }
+            var toDelete by remember { mutableStateOf<ExamStat?>(null) }
+            var showLogged by remember { mutableStateOf(false) }
+            var statsLoaded by remember { mutableStateOf(false) }
+            var topicsLoaded by remember { mutableStateOf(false) }
+            var loggedLoaded by remember { mutableStateOf(false) }
+            var loggedRows by remember { mutableStateOf<List<LoggedRow>>(emptyList()) }
+            var done by remember { mutableStateOf<Set<String>>(emptySet()) }
+            // A study session survives closing the app: active = a session exists, studyStart > 0 = running (0 = paused), studyBase = seconds already banked
+            var studyActive by remember { mutableStateOf(prefs.getBoolean("studyActive", false)) }
+            var studyStart by remember { mutableStateOf(prefs.getLong("studyStart", 0L)) }
+            var studyBase by remember { mutableStateOf(prefs.getLong("studyBase", 0L)) }
+            var sessions by remember { mutableStateOf<List<StudySession>>(emptyList()) }
+            var clock24 by remember { mutableStateOf(prefs.getBoolean("clock24", false)) }
+            val st = remember { ExamState(InputMode.valueOf(prefs.getString("mode", "SWIPE")!!), slots.size).also { s ->
+                s.persist = { prefs.edit { putString("mode", it.name) } } } }
+
+            LaunchedEffect(tab, reload, showLogged, lang) {
+                val dao = db.dao()
+                if (tab == Tab.STATS || tab == Tab.CALENDAR) {
+                    exams = dao.examSectionStats().groupBy { it.examId }.values.map { rows ->
+                        val first = rows.first()
+                        ExamStat(first.examId, first.label, first.date, rows.mapNotNull { row ->
+                            row.sectionId?.let { id ->
+                                SectionStat(names[id] ?: id, row.total, row.correct, row.wrong, row.blank)
+                            }
+                        })
+                    }
+                    logged = dao.loggedCount()
+                    if (!statsLoaded) { delay(450); statsLoaded = true }   // first load only, so the skeleton doesn't just flash
+                }
+                if (tab == Tab.CLOCK || tab == Tab.CALENDAR) sessions = dao.sessions()
+                if (tab == Tab.TOPICS) { done = dao.doneTopics().toSet(); if (!topicsLoaded) { delay(250); topicsLoaded = true } }
+                if (tab == Tab.STATS && showLogged) { loggedRows = dao.logged(); loggedLoaded = true }
+            }
+            val open = exams.firstOrNull { it.date == openDate }.takeIf { tab == Tab.STATS }
+            val topic = topicSections.firstOrNull { it.id == openTopic }.takeIf { tab == Tab.TOPICS }
+            val inLogged = tab == Tab.STATS && showLogged
+            BackHandler(enabled = tab != Tab.STATS || open != null || inLogged) {
+                when { inLogged -> showLogged = false; open != null -> openDate = null; topic != null -> openTopic = null; else -> tab = Tab.STATS }
+            }
+
+            val studyMap = remember(sessions) { studySecondsByDay(sessions) }
+            val examDays = remember(exams) { examsByDay(exams) }
+            val saveStudy = { prefs.edit {
+                putBoolean("studyActive", studyActive)
+                putLong("studyStart", studyStart)
+                putLong("studyBase", studyBase)
+            } }
+            // Each stretch between pauses is saved as its own session row, so pauses never count as study time.
+            val commitStretch = {
+                val start = studyStart; val end = System.currentTimeMillis()
+                if (start > 0 && end - start >= 2000) {
+                    studyBase += (end - start) / 1000
+                    lifecycleScope.launch { db.dao().insertSession(StudySession(startMs = start, endMs = end)); reload++ }
+                }
+            }
+            val startStudy = { studyActive = true; studyBase = 0L; studyStart = System.currentTimeMillis(); saveStudy() }
+            val pauseStudy = { commitStretch(); studyStart = 0L; saveStudy() }
+            val resumeStudy = { studyStart = System.currentTimeMillis(); saveStudy() }
+            val stopStudy = { commitStretch(); studyActive = false; studyStart = 0L; studyBase = 0L; saveStudy() }
+
+            AppTheme(hue, dark, lang) {
+                Shell(if (inLogged) "Logged questions" else open?.label ?: topic?.name ?: tab.title,
+                    open != null || topic != null || inLogged,
+                    { if (inLogged) showLogged = false else if (open != null) openDate = null else openTopic = null },
+                    tab, { tab = it; showLogged = false; if (it != Tab.TOPICS) openTopic = null },
+                    Screen(tab, open?.date, topic?.id, inLogged),
+                    barVisible = tab == Tab.STATS && open == null && !inLogged && logged > 0,
+                    bar = { LoggedCount(logged) { loggedLoaded = false; showLogged = true } }) { s ->
+                    when (s.tab) {
+                        Tab.STATS -> {
+                            val ex = exams.firstOrNull { it.date == s.examDate }
+                            if (s.logged && !loggedLoaded) ListSkeleton()
+                            else if (s.logged) LoggedScreen(loggedRows, { names[it] ?: it }) { r ->
+                                lifecycleScope.launch {
+                                    db.dao().unlog(r.id); loggedRows = loggedRows.filter { it.id != r.id }; reload++
+                                } }
+                            else if (!statsLoaded) StatsSkeleton()
+                            else if (ex != null) ExamDetailScreen(ex) { toDelete = it }
+                            else StatsScreen(exams, { openDate = it.date }) { toDelete = it }
+                        }
+                        Tab.ADD -> ExamFlow(slots, st) { name, rows -> lifecycleScope.launch {
+                            val id = db.dao().insertExam(Exam(type = "TYT", date = System.currentTimeMillis(), label = name))
+                            db.dao().insertResults(rows.map { it.second.copy(examId = id) })
+                            st.reset(); tab = Tab.STATS } }
+                        Tab.TOPICS -> if (!topicsLoaded) ListSkeleton() else TopicsScreen(topicSections, done, s.topicId, { openTopic = it }) { key, v ->
+                            done = if (v) done + key else done - key
+                            lifecycleScope.launch { db.dao().setTopic(TopicProgress(key, v)) } }
+                        Tab.CLOCK -> ClockScreen(clock24, studyMap[LocalDate.now()] ?: 0L, startStudy)
+                        Tab.CALENDAR -> if (!statsLoaded) ListSkeleton() else CalendarScreen(studyMap, examDays)
+                        Tab.SETTINGS -> SettingsScreen(st.mode, { st.changeMode(it) },
+                            hue, { hue = it; prefs.edit { putFloat("hue", it) } },
+                            dark, { dark = it; prefs.edit { putBoolean("dark", it) } },
+                            lang, { lang = it; prefs.edit { putString("lang", it.name) } },
+                            cur, { cur = it; openTopic = null; prefs.edit { putString("cur", it) } },
+                            clock24, { clock24 = it; prefs.edit { putBoolean("clock24", it) } })
+                    }
+                }
+                if (studyActive) StudyScreen(studyStart > 0, studyStart, studyBase, pauseStudy, resumeStudy, stopStudy)   // covers the whole app
+                toDelete?.let { e ->
+                    AlertDialog(onDismissRequest = { toDelete = null }, containerColor = LocalLook.current.solid,
+                        title = { Text(tr("Delete this exam?")) },
+                        text = { Text("${e.label} · ${examDay(e.date)} ${tr("and its logged questions will be removed. This can't be undone.")}") },
+                        confirmButton = { TextButton({
+                            lifecycleScope.launch {
+                                db.withTransaction { db.dao().deleteResults(e.id); db.dao().deleteExam(e.id) }
+                                toDelete = null; openDate = null; reload++
+                            } }) { Text(tr("Delete")) } },
+                        dismissButton = { TextButton({ toDelete = null }) { Text(tr("Cancel")) } })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoggedCount(logged: Int, onClick: () -> Unit) {
+    Glass(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
+        Text("${tr("Logged questions")}: $logged", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@SuppressLint("UnusedBoxWithConstraintsScope")
+@Composable
+private fun Shell(
+    title: String, canGoBack: Boolean, onBack: () -> Unit, tab: Tab, onTab: (Tab) -> Unit, screen: Screen,
+    barVisible: Boolean, bar: @Composable () -> Unit, content: @Composable (Screen) -> Unit
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+        val wide = maxWidth >= 600.dp                                                    // tablet / landscape
+        CompositionLocalProvider(LocalWide provides wide) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+                if (wide) Glass(Modifier.padding(vertical = 8.dp).padding(end = 12.dp).fillMaxHeight(), radius = 32.dp) {   // side rail
+                    Column(Modifier.padding(8.dp).width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Tab.values().forEach { t -> NavItem(t, t == tab, true, Modifier.fillMaxWidth()) { onTab(t) } }
+                    }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    Glass(Modifier.fillMaxWidth().padding(top = 8.dp), radius = 28.dp) {            // top island: active menu
+                        Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AnimatedVisibility(canGoBack) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                            if (!canGoBack) Spacer(Modifier.width(12.dp))
+                            Crossfade(title, label = "title") { Text(tr(it), style = MaterialTheme.typography.titleLarge) }
+                        }
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {   // menu content (centred, max 900dp on tablets)
+                        AnimatedContent(screen, Modifier.widthIn(max = 900.dp).fillMaxSize(), transitionSpec = {
+                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120))
+                        }, label = "screen") { content(it) }
+                    }
+                    AnimatedVisibility(barVisible, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                        Box(Modifier.padding(bottom = 8.dp).widthIn(max = 900.dp)) { bar() }          // logged questions bar
+                    }
+                    if (!wide) Glass(Modifier.fillMaxWidth().padding(bottom = 8.dp), radius = 32.dp) {   // bottom island: menu
+                        Row(Modifier.padding(8.dp)) {
+                            Tab.values().forEach { t ->
+                                val sel = t == tab
+                                val w by animateFloatAsState(if (sel) 2.4f else 1f, tween(250), label = "w")
+                                NavItem(t, sel, false, Modifier.weight(w)) { onTab(t) }   // phones: only the open menu shows its name
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NavItem(t: Tab, selected: Boolean, rail: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val look = LocalLook.current
+    val c by animateColorAsState(if (selected) look.accent else look.text.copy(alpha = 0.6f), tween(250), label = "c")
+    val bg by animateColorAsState(if (selected) look.accent.copy(alpha = 0.18f) else look.accent.copy(alpha = 0f), tween(250), label = "bg")
+    val sc by animateFloatAsState(if (selected) 1.15f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "sc")
+    val m = modifier.clip(RoundedCornerShape(24.dp)).background(bg).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp)
+    if (rail) Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(t.icon, t.title, Modifier.graphicsLayer { scaleX = sc; scaleY = sc }, tint = c)
+        Text(tr(t.title), style = MaterialTheme.typography.labelSmall, color = c, maxLines = 1, softWrap = false)
+    } else Row(m, horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Icon(t.icon, t.title, Modifier.graphicsLayer { scaleX = sc; scaleY = sc }, tint = c)
+        AnimatedVisibility(selected) { Text(tr(t.title), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.labelMedium, color = c, maxLines = 1, softWrap = false) }
+    }
+}

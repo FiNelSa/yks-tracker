@@ -1,0 +1,84 @@
+package com.example.yks.data
+import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+enum class Outcome { CORRECT, WRONG, BLANK }
+enum class Review { NONE, LOGGED, SKIPPED }   // only meaningful for WRONG/BLANK
+
+/** Net = Correct - Wrong / 4 (YKS rule). */
+fun net(correct: Int, wrong: Int): Double = correct - wrong / 4.0
+/** Net a mistake costs you: a wrong loses the point plus the 0.25 penalty, a blank loses 1. */
+fun lostNet(wrong: Int, blank: Int): Double = wrong * 1.25 + blank * 1.0
+
+@Entity data class Exam(@PrimaryKey(autoGenerate = true) val id: Long = 0, val type: String, val date: Long, val label: String)
+
+@Entity(indices = [Index("examId")])
+data class QuestionResult(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val examId: Long, val sectionId: String, val number: Int,
+    val outcome: Outcome, val review: Review = Review.NONE,
+    val topicId: String? = null, val reason: String? = null
+)
+
+/** To-do checklist state. topicId = "<sectionId>:<topic name>". Only checked topics are stored. */
+@Entity data class TopicProgress(@PrimaryKey val topicId: String, val done: Boolean)
+
+/** One logged question joined with its exam, for the Logged questions screen. */
+data class LoggedRow(val id: Long, val label: String, val date: Long, val sectionId: String, val number: Int, val outcome: Outcome)
+
+/** Aggregated result counts for one exam and section. */
+data class ExamSectionStatRow(
+    val examId: Long, val label: String, val date: Long, val sectionId: String?,
+    val total: Int, val correct: Int, val wrong: Int, val blank: Int
+)
+
+/** One study session recorded by the Clock screen (epoch milliseconds). */
+@Entity data class StudySession(@PrimaryKey(autoGenerate = true) val id: Long = 0, val startMs: Long, val endMs: Long)
+
+@Dao interface ExamDao {
+    @Insert suspend fun insertExam(e: Exam): Long
+    @Insert suspend fun insertResults(r: List<QuestionResult>)
+    @Query("""
+        SELECT e.id AS examId, e.label, e.date, q.sectionId,
+            COUNT(q.id) AS total,
+            SUM(CASE WHEN q.outcome = 'CORRECT' THEN 1 ELSE 0 END) AS correct,
+            SUM(CASE WHEN q.outcome = 'WRONG' THEN 1 ELSE 0 END) AS wrong,
+            SUM(CASE WHEN q.outcome = 'BLANK' THEN 1 ELSE 0 END) AS blank
+        FROM Exam e LEFT JOIN QuestionResult q ON q.examId = e.id
+        GROUP BY e.id, e.label, e.date, q.sectionId
+        ORDER BY e.date DESC, q.sectionId
+    """)
+    suspend fun examSectionStats(): List<ExamSectionStatRow>
+    @Query("SELECT COUNT(*) FROM QuestionResult WHERE review = 'LOGGED'")
+    suspend fun loggedCount(): Int
+    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
+    suspend fun logged(): List<LoggedRow>
+    @Query("UPDATE QuestionResult SET review = 'NONE' WHERE id = :id") suspend fun unlog(id: Long)
+    @Query("DELETE FROM QuestionResult WHERE examId=:id") suspend fun deleteResults(id: Long)
+    @Query("DELETE FROM Exam WHERE id=:id") suspend fun deleteExam(id: Long)
+    @Query("SELECT topicId FROM TopicProgress WHERE done = 1") suspend fun doneTopics(): List<String>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setTopic(p: TopicProgress)
+    @Insert suspend fun insertSession(s: StudySession)
+    @Query("SELECT * FROM StudySession ORDER BY startMs") suspend fun sessions(): List<StudySession>
+}
+
+@TypeConverters(Conv::class)
+@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class], version = 3, exportSchema = false)
+abstract class AppDb : RoomDatabase() { abstract fun dao(): ExamDao }
+
+/** Keeps your saved exams when the topics table is added. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `TopicProgress` (`topicId` TEXT NOT NULL, `done` INTEGER NOT NULL, PRIMARY KEY(`topicId`))")
+    }
+}
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `StudySession` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startMs` INTEGER NOT NULL, `endMs` INTEGER NOT NULL)")
+    }
+}
+class Conv {
+    @TypeConverter fun o(v: Outcome) = v.name; @TypeConverter fun o(s: String) = Outcome.valueOf(s)
+    @TypeConverter fun r(v: Review) = v.name;  @TypeConverter fun r(s: String) = Review.valueOf(s)
+}
