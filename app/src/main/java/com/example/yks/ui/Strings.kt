@@ -41,5 +41,9 @@ private val TR_DICT = mapOf(
     "Clock" to "Saat", "Calendar" to "Takvim", "24-hour clock" to "24 saat biçimi", "Studying" to "Çalışıyor", "hours" to "saat",
     "Today" to "Bugün", "Start studying" to "Çalışmaya başla", "Stop" to "Durdur", "Study time" to "Çalışma süresi",
     "No exams on this day" to "Bu gün sınav yok", "h" to "sa", "min" to "dk",
-    "Pause" to "Duraklat", "Resume" to "Devam et", "Paused" to "Duraklatıldı", "Hold to stop" to "Durdurmak için basılı tut"
+    "Pause" to "Duraklat", "Resume" to "Devam et", "Paused" to "Duraklatıldı", "Hold to stop" to "Durdurmak için basılı tut",
+    "To-do" to "Yapılacaklar", "Notes" to "Notlar", "Add note" to "Not ekle", "No notes yet" to "Henüz not yok",
+    "Tap + to write a note" to "Not yazmak için + simgesine dokun", "New note" to "Yeni not", "Edit note" to "Notu düzenle",
+    "Title" to "Başlık", "Note" to "Not", "Save note" to "Notu kaydet", "Untitled note" to "Başlıksız not",
+    "Delete note" to "Notu sil", "Delete note?" to "Not silinsin mi?", "This note will be deleted permanently." to "Bu not kalıcı olarak silinecek."
 )

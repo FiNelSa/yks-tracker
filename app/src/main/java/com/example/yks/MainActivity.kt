@@ -3,6 +3,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.SoundEffectConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -12,7 +14,12 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,8 +30,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
@@ -33,13 +48,16 @@ import com.example.yks.data.*
 import com.example.yks.ui.*
 import org.json.JSONException
 import java.io.IOException
+import kotlin.math.PI
+import kotlin.math.atan2
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Menu (bottom island on phones, side rail on tablets). To add a menu: one line here + one branch in the `when` below. */
+/** Menu (radial wheel on phones, side rail on tablets). To add one: a line here and a branch in the `when` below. */
 private enum class Tab(val title: String, val icon: ImageVector) {
     STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add),
-    TOPICS("Topics", Icons.Default.CheckCircle), CLOCK("Clock", ClockIcon),
+    TOPICS("Topics", Icons.Default.CheckCircle), TODO("To-do", Icons.Default.Edit), CLOCK("Clock", ClockIcon),
     CALENDAR("Calendar", Icons.Default.DateRange), SETTINGS("Settings", Icons.Default.Settings)
 }
 /** What is on screen; AnimatedContent animates whenever this changes. */
@@ -49,7 +67,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val db = Room.databaseBuilder(this, AppDb::class.java, "yks.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
+        val db = Room.databaseBuilder(this, AppDb::class.java, "yks.db")
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
         val prefs = getSharedPreferences("yks", MODE_PRIVATE)
         val order = listOf("tr", "hist", "geo", "phil", "rel", "math", "phy", "chem", "bio")   // Turkish, Social, Math, Science
 
@@ -73,7 +92,9 @@ class MainActivity : ComponentActivity() {
             var statsLoaded by remember { mutableStateOf(false) }
             var topicsLoaded by remember { mutableStateOf(false) }
             var loggedLoaded by remember { mutableStateOf(false) }
+            var todoLoaded by remember { mutableStateOf(false) }
             var loggedRows by remember { mutableStateOf<List<LoggedRow>>(emptyList()) }
+            var todoNotes by remember { mutableStateOf<List<TodoNote>>(emptyList()) }
             var done by remember { mutableStateOf<Set<String>>(emptySet()) }
             // A study session survives closing the app: active = a session exists, studyStart > 0 = running (0 = paused), studyBase = seconds already banked
             var studyActive by remember { mutableStateOf(prefs.getBoolean("studyActive", false)) }
@@ -101,6 +122,7 @@ class MainActivity : ComponentActivity() {
                 }
                 if (tab == Tab.CLOCK || tab == Tab.CALENDAR) sessions = dao.sessions()
                 if (tab == Tab.TOPICS) { done = dao.doneTopics().toSet(); if (!topicsLoaded) { delay(250); topicsLoaded = true } }
+                if (tab == Tab.TODO) { todoNotes = dao.todoNotes(); todoLoaded = true }
                 if (tab == Tab.STATS && showLogged) { loggedRows = dao.logged(); loggedLoaded = true }
             }
             val open = exams.firstOrNull { it.date == openDate }.takeIf { tab == Tab.STATS }
@@ -175,6 +197,24 @@ class MainActivity : ComponentActivity() {
                         Tab.TOPICS -> if (!topicsLoaded) ListSkeleton() else TopicsScreen(topicSections, done, s.topicId, { openTopic = it }) { key, v ->
                             done = if (v) done + key else done - key
                             lifecycleScope.launch { db.dao().setTopic(TopicProgress(key, v)) } }
+                        Tab.TODO -> if (!todoLoaded) ListSkeleton() else TodoScreen(
+                            notes = todoNotes,
+                            onSave = { note -> lifecycleScope.launch {
+                                val dao = db.dao()
+                                if (note.id == 0L) dao.insertTodoNote(note) else dao.updateTodoNote(note)
+                                todoNotes = dao.todoNotes()
+                            } },
+                            onToggle = { note, checked -> lifecycleScope.launch {
+                                val dao = db.dao()
+                                dao.setTodoNoteDone(note.id, checked)
+                                todoNotes = dao.todoNotes()
+                            } },
+                            onDelete = { note -> lifecycleScope.launch {
+                                val dao = db.dao()
+                                dao.deleteTodoNote(note)
+                                todoNotes = dao.todoNotes()
+                            } }
+                        )
                         Tab.CLOCK -> ClockScreen(clock24, studyMap[LocalDate.now()] ?: 0L, startStudy)
                         Tab.CALENDAR -> if (!statsLoaded) ListSkeleton() else CalendarScreen(studyMap, examDays)
                         Tab.SETTINGS -> SettingsScreen(st.mode, { st.changeMode(it) },
@@ -243,15 +283,193 @@ private fun Shell(
                     AnimatedVisibility(barVisible, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
                         Box(Modifier.padding(bottom = 8.dp).widthIn(max = 900.dp)) { bar() }          // logged questions bar
                     }
-                    if (!wide) Glass(Modifier.fillMaxWidth().padding(bottom = 8.dp), radius = 32.dp) {   // bottom island: menu
-                        Row(Modifier.padding(8.dp)) {
-                            Tab.values().forEach { t ->
-                                val sel = t == tab
-                                val w by animateFloatAsState(if (sel) 2.4f else 1f, tween(250), label = "w")
-                                NavItem(t, sel, false, Modifier.weight(w)) { onTab(t) }   // phones: only the open menu shows its name
+                }
+            }
+            if (!wide) PhoneRadialMenu(tab, onTab)
+        }
+    }
+}
+
+@Composable
+private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
+    val tabs = remember { Tab.values().toList() }
+    val step = 360f / tabs.size
+    val activeIndex = tabs.indexOf(tab)
+    var rotation by remember { mutableFloatStateOf(-activeIndex * step) }
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    var spinJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(tab) {
+        spinJob?.cancel()
+        rotation = -activeIndex * step
+    }
+    val focusedIndex = radialSelectedIndex(tabs.size, rotation)
+    val focused = tabs[focusedIndex]
+    val look = LocalLook.current
+    val backdrop = radialBackdropGeometry(visibleSize = 176f, circleSize = 240f)
+    val wheelCenter = backdrop.circleSize / 2f
+    val itemSize = 56f
+    val hubSize = 88f
+    var magnifierSource by remember { mutableStateOf(Offset.Unspecified) }
+
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(backdrop.visibleSize.dp).clipToBounds()
+                .magnifier(
+                    sourceCenter = { magnifierSource },
+                    zoom = 2f,
+                    size = DpSize(128.dp, 128.dp),
+                    cornerRadius = 64.dp
+                )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        magnifierSource = radialMagnifierSourceCenter(down.position, isPressed = true)
+                        try {
+                            var pressed = true
+                            while (pressed) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null) {
+                                    magnifierSource = Offset.Unspecified
+                                    break
+                                }
+                                magnifierSource = radialMagnifierSourceCenter(change.position, change.pressed)
+                                pressed = change.pressed
                             }
+                        } finally {
+                            magnifierSource = Offset.Unspecified
                         }
                     }
+                }
+                .pointerInput(tabs.size, activeIndex, onTab, view, backdrop) {
+            var previousAngle = 0f
+            var previousEventTime = 0L
+            var hasPreviousDragSample = false
+            var angularVelocity = 0f
+            fun angleAt(point: Offset): Float =
+                (atan2(
+                    point.y - size.height * wheelCenter / backdrop.visibleSize,
+                    point.x - size.width * wheelCenter / backdrop.visibleSize
+                ) * 180f / PI).toFloat()
+
+            detectDragGestures(
+                onDragStart = {
+                    spinJob?.cancel()
+                    previousAngle = angleAt(it)
+                    previousEventTime = 0L
+                    hasPreviousDragSample = false
+                    angularVelocity = 0f
+                },
+                onDragEnd = {
+                    spinJob?.cancel()
+                    val releaseVelocity = if (hasPreviousDragSample) {
+                        val sampleAgeMillis = (SystemClock.uptimeMillis() - previousEventTime).coerceAtLeast(0L)
+                        radialReleaseVelocity(angularVelocity, sampleAgeMillis)
+                    } else {
+                        0f
+                    }
+                    val coast = radialCoastDegrees(releaseVelocity, tabs.size)
+                    spinJob = scope.launch {
+                        if (coast != 0f) {
+                            var lastRotation = rotation
+                            animate(
+                                initialValue = rotation,
+                                targetValue = rotation + coast,
+                                animationSpec = tween(durationMillis = 420, easing = LinearOutSlowInEasing)
+                            ) { value, _ ->
+                                repeat(radialCrossedSlotCount(lastRotation, value, tabs.size)) {
+                                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                                }
+                                lastRotation = value
+                                rotation = value
+                            }
+                        }
+                        val index = radialSelectedIndex(tabs.size, rotation)
+                        animate(
+                            initialValue = rotation,
+                            targetValue = -index * step,
+                            animationSpec = spring(Spring.DampingRatioMediumBouncy)
+                        ) { value, _ -> rotation = value }
+                        onTab(tabs[index])
+                    }
+                },
+                onDragCancel = {
+                    spinJob?.cancel()
+                    rotation = -activeIndex * step
+                }
+            ) { change, _ ->
+                val angle = angleAt(change.position)
+                val delta = radialAngleDelta(previousAngle, angle)
+                if (hasPreviousDragSample) {
+                    val elapsedMillis = change.uptimeMillis - previousEventTime
+                    if (elapsedMillis > 0) {
+                        val sampleVelocity = delta * 1000f / elapsedMillis
+                        angularVelocity = angularVelocity * 0.25f + sampleVelocity * 0.75f
+                    }
+                }
+                rotation += delta
+                previousAngle = angle
+                previousEventTime = change.uptimeMillis
+                hasPreviousDragSample = true
+                change.consume()
+            }
+            }
+        ) {
+            Glass(
+                Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
+                    .requiredSize(backdrop.circleSize.dp),
+                radius = (backdrop.circleSize / 2f).dp
+            ) {}
+            tabs.forEachIndexed { index, item ->
+                val offset = radialItemOffset(index, tabs.size, rotation, radius = 80f)
+                val selected = index == focusedIndex
+                val scale by animateFloatAsState(
+                    if (selected) 1.15f else 1f,
+                    spring(Spring.DampingRatioMediumBouncy),
+                    label = "radial-item-scale"
+                )
+                Box(
+                    Modifier.offset(
+                        x = (wheelCenter + offset.x - itemSize / 2f).dp,
+                        y = (wheelCenter + offset.y - itemSize / 2f).dp
+                    )
+                        .size(itemSize.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(CircleShape)
+                        .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
+                        .clickable {
+                            spinJob?.cancel()
+                            rotation = -index * step
+                            onTab(item)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
+                }
+            }
+            Glass(
+                Modifier.offset(
+                    x = (wheelCenter - hubSize / 2f).dp,
+                    y = (wheelCenter - hubSize / 2f).dp
+                ).size(hubSize.dp),
+                radius = (hubSize / 2f).dp
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(focused.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
+                    Text(
+                        tr(focused.title),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }

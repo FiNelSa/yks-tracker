@@ -24,6 +24,15 @@ data class QuestionResult(
 /** To-do checklist state. topicId = "<sectionId>:<topic name>". Only checked topics are stored. */
 @Entity data class TopicProgress(@PrimaryKey val topicId: String, val done: Boolean)
 
+/** A locally saved note that can also be marked complete. */
+@Entity data class TodoNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val header: String,
+    val body: String,
+    val done: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 /** One logged question joined with its exam, for the Logged questions screen. */
 data class LoggedRow(val id: Long, val label: String, val date: Long, val sectionId: String, val number: Int, val outcome: Outcome)
 
@@ -59,12 +68,17 @@ data class ExamSectionStatRow(
     @Query("DELETE FROM Exam WHERE id=:id") suspend fun deleteExam(id: Long)
     @Query("SELECT topicId FROM TopicProgress WHERE done = 1") suspend fun doneTopics(): List<String>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setTopic(p: TopicProgress)
+    @Query("SELECT * FROM TodoNote ORDER BY createdAt DESC, id DESC") suspend fun todoNotes(): List<TodoNote>
+    @Insert suspend fun insertTodoNote(note: TodoNote): Long
+    @Update suspend fun updateTodoNote(note: TodoNote)
+    @Query("UPDATE TodoNote SET done = :done WHERE id = :id") suspend fun setTodoNoteDone(id: Long, done: Boolean)
+    @Delete suspend fun deleteTodoNote(note: TodoNote)
     @Insert suspend fun insertSession(s: StudySession)
     @Query("SELECT * FROM StudySession ORDER BY startMs") suspend fun sessions(): List<StudySession>
 }
 
 @TypeConverters(Conv::class)
-@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class], version = 3, exportSchema = false)
+@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class], version = 4, exportSchema = false)
 abstract class AppDb : RoomDatabase() { abstract fun dao(): ExamDao }
 
 /** Keeps your saved exams when the topics table is added. */
@@ -76,6 +90,11 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
 val MIGRATION_2_3 = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `StudySession` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `startMs` INTEGER NOT NULL, `endMs` INTEGER NOT NULL)")
+    }
+}
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `TodoNote` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `header` TEXT NOT NULL, `body` TEXT NOT NULL, `done` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
     }
 }
 class Conv {
