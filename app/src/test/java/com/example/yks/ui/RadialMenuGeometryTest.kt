@@ -1,18 +1,16 @@
 package com.example.yks.ui
 
-import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RadialMenuGeometryTest {
     @Test
-    fun radialMagnifierSourceFollowsPressedPointerAndHidesWhenReleased() {
-        val firstPosition = Offset(18f, 42f)
-        val secondPosition = Offset(63f, 91f)
-
-        assertEquals(firstPosition, radialMagnifierSourceCenter(firstPosition, isPressed = true))
-        assertEquals(secondPosition, radialMagnifierSourceCenter(secondPosition, isPressed = true))
-        assertEquals(Offset.Unspecified, radialMagnifierSourceCenter(secondPosition, isPressed = false))
+    fun dockMagnificationPeaksAtTheFingerAndFadesOut() {
+        assertEquals(1f, dockInfluence(0f, 100f), 0.001f)
+        assertEquals(0.5f, dockInfluence(50f, 100f), 0.001f)
+        assertEquals(0f, dockInfluence(150f, 100f), 0.001f)
+        assertEquals(-10f, dockShift(-150f, 100f, 10f), 0.001f)
+        assertEquals(2f, dockAngleBetween(179f, -179f), 0.001f)
     }
 
     @Test
