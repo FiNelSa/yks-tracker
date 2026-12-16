@@ -1,5 +1,7 @@
 package com.example.yks
 import android.annotation.SuppressLint
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -29,6 +31,8 @@ import androidx.room.Room
 import androidx.room.withTransaction
 import com.example.yks.data.*
 import com.example.yks.ui.*
+import org.json.JSONException
+import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -77,6 +81,7 @@ class MainActivity : ComponentActivity() {
             var studyBase by remember { mutableStateOf(prefs.getLong("studyBase", 0L)) }
             var sessions by remember { mutableStateOf<List<StudySession>>(emptyList()) }
             var clock24 by remember { mutableStateOf(prefs.getBoolean("clock24", false)) }
+            var updateCheck by remember { mutableStateOf<UpdateCheckResult?>(null) }
             val st = remember { ExamState(InputMode.valueOf(prefs.getString("mode", "SWIPE")!!), slots.size).also { s ->
                 s.persist = { prefs.edit { putString("mode", it.name) } } } }
 
@@ -124,6 +129,24 @@ class MainActivity : ComponentActivity() {
             val pauseStudy = { commitStretch(); studyStart = 0L; saveStudy() }
             val resumeStudy = { studyStart = System.currentTimeMillis(); saveStudy() }
             val stopStudy = { commitStretch(); studyActive = false; studyStart = 0L; studyBase = 0L; saveStudy() }
+            val checkForUpdates: () -> Unit = {
+                updateCheck = UpdateCheckResult.Checking
+                lifecycleScope.launch {
+                    updateCheck = try {
+                        @Suppress("DEPRECATION")
+                        val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName
+                        if (currentVersion == null) {
+                            UpdateCheckResult.InvalidVersion
+                        } else {
+                            evaluateUpdate(currentVersion, fetchLatestRelease())
+                        }
+                    } catch (e: IOException) {
+                        UpdateCheckResult.Failed
+                    } catch (e: JSONException) {
+                        UpdateCheckResult.Failed
+                    }
+                }
+            }
 
             AppTheme(hue, dark, lang) {
                 Shell(if (inLogged) "Logged questions" else open?.label ?: topic?.name ?: tab.title,
@@ -159,7 +182,9 @@ class MainActivity : ComponentActivity() {
                             dark, { dark = it; prefs.edit { putBoolean("dark", it) } },
                             lang, { lang = it; prefs.edit { putString("lang", it.name) } },
                             cur, { cur = it; openTopic = null; prefs.edit { putString("cur", it) } },
-                            clock24, { clock24 = it; prefs.edit { putBoolean("clock24", it) } })
+                            clock24, { clock24 = it; prefs.edit { putBoolean("clock24", it) } },
+                            updateCheck, checkForUpdates,
+                            { url -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
                     }
                 }
                 if (studyActive) StudyScreen(studyStart > 0, studyStart, studyBase, pauseStudy, resumeStudy, stopStudy)   // covers the whole app

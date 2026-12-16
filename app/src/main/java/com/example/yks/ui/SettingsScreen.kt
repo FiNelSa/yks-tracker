@@ -12,11 +12,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.yks.data.UpdateCheckResult
 
 @Composable
 fun SettingsScreen(
     mode: InputMode, onMode: (InputMode) -> Unit, hue: Float, onHue: (Float) -> Unit, dark: Boolean, onDark: (Boolean) -> Unit,
-    lang: Lang, onLang: (Lang) -> Unit, cur: String, onCur: (String) -> Unit, clock24: Boolean, onClock24: (Boolean) -> Unit
+    lang: Lang, onLang: (Lang) -> Unit, cur: String, onCur: (String) -> Unit, clock24: Boolean, onClock24: (Boolean) -> Unit,
+    updateCheck: UpdateCheckResult?, onCheckUpdates: () -> Unit, onOpenRelease: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
@@ -51,6 +53,36 @@ fun SettingsScreen(
             Text(tr("Add exam input"), style = MaterialTheme.typography.titleMedium)
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 InputMode.values().forEach { m -> FilterChip(m == mode, { onMode(m) }, { Text(tr(m.label)) }) }
+            }
+        } }
+        Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
+            Text(tr("Updates"), style = MaterialTheme.typography.titleMedium)
+            Button(
+                onClick = onCheckUpdates,
+                enabled = updateCheck != UpdateCheckResult.Checking,
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                if (updateCheck == UpdateCheckResult.Checking) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(tr(if (updateCheck == UpdateCheckResult.Checking) "Checking..." else "Check for updates"))
+            }
+            when (val state = updateCheck) {
+                UpdateCheckResult.UpToDate -> Text(tr("You're up to date."), Modifier.padding(top = 8.dp))
+                is UpdateCheckResult.UpdateAvailable -> {
+                    Text("${tr("Update available")}: ${state.version}", Modifier.padding(top = 8.dp))
+                    TextButton(onClick = { onOpenRelease(state.url) }) {
+                        Text(tr("Download update"))
+                    }
+                }
+                UpdateCheckResult.InvalidVersion, UpdateCheckResult.Failed ->
+                    Text(
+                        tr("Couldn't check for updates. Check your connection and try again."),
+                        Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                else -> Unit
             }
         } }
     }
