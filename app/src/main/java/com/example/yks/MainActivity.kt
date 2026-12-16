@@ -3,6 +3,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.SoundEffectConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -12,7 +14,10 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +35,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
@@ -40,6 +50,7 @@ import org.json.JSONException
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -285,46 +296,136 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val step = 360f / tabs.size
     val activeIndex = tabs.indexOf(tab)
     var rotation by remember { mutableFloatStateOf(-activeIndex * step) }
-    LaunchedEffect(tab) { rotation = -activeIndex * step }
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    var spinJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(tab) {
+        spinJob?.cancel()
+        rotation = -activeIndex * step
+    }
     val focusedIndex = radialSelectedIndex(tabs.size, rotation)
     val focused = tabs[focusedIndex]
     val look = LocalLook.current
-    val backdrop = radialBackdropGeometry(visibleSize = 88f)
+    val backdrop = radialBackdropGeometry(visibleSize = 176f, circleSize = 240f)
+    val wheelCenter = backdrop.circleSize / 2f
+    val itemSize = 56f
+    val hubSize = 88f
+    var magnifierSource by remember { mutableStateOf(Offset.Unspecified) }
 
     Box(Modifier.fillMaxSize()) {
         Box(
             Modifier.align(Alignment.BottomEnd).size(backdrop.visibleSize.dp).clipToBounds()
-                .pointerInput(tabs.size, activeIndex, onTab) {
+                .magnifier(
+                    sourceCenter = { magnifierSource },
+                    zoom = 2f,
+                    size = DpSize(128.dp, 128.dp),
+                    cornerRadius = 64.dp
+                )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        magnifierSource = radialMagnifierSourceCenter(down.position, isPressed = true)
+                        try {
+                            var pressed = true
+                            while (pressed) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null) {
+                                    magnifierSource = Offset.Unspecified
+                                    break
+                                }
+                                magnifierSource = radialMagnifierSourceCenter(change.position, change.pressed)
+                                pressed = change.pressed
+                            }
+                        } finally {
+                            magnifierSource = Offset.Unspecified
+                        }
+                    }
+                }
+                .pointerInput(tabs.size, activeIndex, onTab, view, backdrop) {
             var previousAngle = 0f
+            var previousEventTime = 0L
+            var hasPreviousDragSample = false
+            var angularVelocity = 0f
             fun angleAt(point: Offset): Float =
-                (atan2(point.y - size.height, point.x - size.width) * 180f / PI).toFloat()
+                (atan2(
+                    point.y - size.height * wheelCenter / backdrop.visibleSize,
+                    point.x - size.width * wheelCenter / backdrop.visibleSize
+                ) * 180f / PI).toFloat()
 
             detectDragGestures(
-                onDragStart = { previousAngle = angleAt(it) },
-                onDragEnd = {
-                    val index = radialSelectedIndex(tabs.size, rotation)
-                    rotation = -index * step
-                    onTab(tabs[index])
+                onDragStart = {
+                    spinJob?.cancel()
+                    previousAngle = angleAt(it)
+                    previousEventTime = 0L
+                    hasPreviousDragSample = false
+                    angularVelocity = 0f
                 },
-                onDragCancel = { rotation = -activeIndex * step }
+                onDragEnd = {
+                    spinJob?.cancel()
+                    val releaseVelocity = if (hasPreviousDragSample) {
+                        val sampleAgeMillis = (SystemClock.uptimeMillis() - previousEventTime).coerceAtLeast(0L)
+                        radialReleaseVelocity(angularVelocity, sampleAgeMillis)
+                    } else {
+                        0f
+                    }
+                    val coast = radialCoastDegrees(releaseVelocity, tabs.size)
+                    spinJob = scope.launch {
+                        if (coast != 0f) {
+                            var lastRotation = rotation
+                            animate(
+                                initialValue = rotation,
+                                targetValue = rotation + coast,
+                                animationSpec = tween(durationMillis = 420, easing = LinearOutSlowInEasing)
+                            ) { value, _ ->
+                                repeat(radialCrossedSlotCount(lastRotation, value, tabs.size)) {
+                                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                                }
+                                lastRotation = value
+                                rotation = value
+                            }
+                        }
+                        val index = radialSelectedIndex(tabs.size, rotation)
+                        animate(
+                            initialValue = rotation,
+                            targetValue = -index * step,
+                            animationSpec = spring(Spring.DampingRatioMediumBouncy)
+                        ) { value, _ -> rotation = value }
+                        onTab(tabs[index])
+                    }
+                },
+                onDragCancel = {
+                    spinJob?.cancel()
+                    rotation = -activeIndex * step
+                }
             ) { change, _ ->
                 val angle = angleAt(change.position)
-                var delta = angle - previousAngle
-                if (delta > 180f) delta -= 360f
-                if (delta < -180f) delta += 360f
+                val delta = radialAngleDelta(previousAngle, angle)
+                if (hasPreviousDragSample) {
+                    val elapsedMillis = change.uptimeMillis - previousEventTime
+                    if (elapsedMillis > 0) {
+                        val sampleVelocity = delta * 1000f / elapsedMillis
+                        angularVelocity = angularVelocity * 0.25f + sampleVelocity * 0.75f
+                    }
+                }
                 rotation += delta
                 previousAngle = angle
+                previousEventTime = change.uptimeMillis
+                hasPreviousDragSample = true
                 change.consume()
             }
             }
         ) {
             Glass(
-                Modifier.offset(x = backdrop.offsetFromViewport.dp, y = backdrop.offsetFromViewport.dp)
+                Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
                     .requiredSize(backdrop.circleSize.dp),
                 radius = (backdrop.circleSize / 2f).dp
             ) {}
             tabs.forEachIndexed { index, item ->
-                val offset = radialItemOffset(index, tabs.size, rotation, radius = 60f)
+                val offset = radialItemOffset(index, tabs.size, rotation, radius = 80f)
                 val selected = index == focusedIndex
                 val scale by animateFloatAsState(
                     if (selected) 1.15f else 1f,
@@ -332,11 +433,15 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                     label = "radial-item-scale"
                 )
                 Box(
-                    Modifier.offset(x = (88f + offset.x - 24f).dp, y = (88f + offset.y - 24f).dp)
-                        .size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                    Modifier.offset(
+                        x = (wheelCenter + offset.x - itemSize / 2f).dp,
+                        y = (wheelCenter + offset.y - itemSize / 2f).dp
+                    )
+                        .size(itemSize.dp).graphicsLayer { scaleX = scale; scaleY = scale }
                         .clip(CircleShape)
                         .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
                         .clickable {
+                            spinJob?.cancel()
                             rotation = -index * step
                             onTab(item)
                         },
@@ -345,13 +450,28 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                     Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
                 }
             }
-        }
-        Glass(
-            Modifier.align(Alignment.BottomEnd).offset(x = (-108).dp, y = (-48).dp),
-            radius = 18.dp
-        ) {
-            Text(tr(focused.title), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+            Glass(
+                Modifier.offset(
+                    x = (wheelCenter - hubSize / 2f).dp,
+                    y = (wheelCenter - hubSize / 2f).dp
+                ).size(hubSize.dp),
+                radius = (hubSize / 2f).dp
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(focused.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
+                    Text(
+                        tr(focused.title),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
