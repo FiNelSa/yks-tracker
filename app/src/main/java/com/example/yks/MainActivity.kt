@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -39,8 +40,6 @@ import org.json.JSONException
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -273,9 +272,9 @@ private fun Shell(
                     AnimatedVisibility(barVisible, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
                         Box(Modifier.padding(bottom = 8.dp).widthIn(max = 900.dp)) { bar() }          // logged questions bar
                     }
-                    if (!wide) PhoneRadialMenu(tab, onTab)
                 }
             }
+            if (!wide) PhoneRadialMenu(tab, onTab)
         }
     }
 }
@@ -290,12 +289,15 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val focusedIndex = radialSelectedIndex(tabs.size, rotation)
     val focused = tabs[focusedIndex]
     val look = LocalLook.current
+    val backdrop = radialBackdropGeometry(visibleSize = 88f)
 
-    Box(
-        Modifier.fillMaxWidth().height(184.dp).pointerInput(tabs.size, activeIndex, onTab) {
+    Box(Modifier.fillMaxSize()) {
+        Box(
+            Modifier.align(Alignment.BottomEnd).size(backdrop.visibleSize.dp).clipToBounds()
+                .pointerInput(tabs.size, activeIndex, onTab) {
             var previousAngle = 0f
             fun angleAt(point: Offset): Float =
-                (atan2(point.y - size.height / 2f, point.x - size.width / 2f) * 180f / PI).toFloat()
+                (atan2(point.y - size.height, point.x - size.width) * 180f / PI).toFloat()
 
             detectDragGestures(
                 onDragStart = { previousAngle = angleAt(it) },
@@ -314,43 +316,42 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                 previousAngle = angle
                 change.consume()
             }
-        },
-        contentAlignment = Alignment.Center
-    ) {
-        Glass(Modifier.size(176.dp), radius = 88.dp) {}
-        tabs.forEachIndexed { index, item ->
-            val angle = radialItemAngle(index, tabs.size, rotation) * PI / 180.0
-            val x = (cos(angle) * 60.0).dp
-            val y = (sin(angle) * 60.0).dp
-            val selected = index == focusedIndex
-            val scale by animateFloatAsState(
-                if (selected) 1.15f else 1f,
-                spring(Spring.DampingRatioMediumBouncy),
-                label = "radial-item-scale"
-            )
-            Box(
-                Modifier.align(Alignment.Center).offset(x = x, y = y).size(48.dp)
-                    .graphicsLayer { scaleX = scale; scaleY = scale }
-                    .clip(CircleShape)
-                    .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
-                    .clickable {
-                        rotation = -index * step
-                        onTab(item)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
+            }
+        ) {
+            Glass(
+                Modifier.offset(x = backdrop.offsetFromViewport.dp, y = backdrop.offsetFromViewport.dp)
+                    .requiredSize(backdrop.circleSize.dp),
+                radius = (backdrop.circleSize / 2f).dp
+            ) {}
+            tabs.forEachIndexed { index, item ->
+                val offset = radialItemOffset(index, tabs.size, rotation, radius = 60f)
+                val selected = index == focusedIndex
+                val scale by animateFloatAsState(
+                    if (selected) 1.15f else 1f,
+                    spring(Spring.DampingRatioMediumBouncy),
+                    label = "radial-item-scale"
+                )
+                Box(
+                    Modifier.offset(x = (88f + offset.x - 24f).dp, y = (88f + offset.y - 24f).dp)
+                        .size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(CircleShape)
+                        .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
+                        .clickable {
+                            rotation = -index * step
+                            onTab(item)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
+                }
             }
         }
-        Glass(Modifier.size(68.dp), radius = 34.dp) {
-            Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Icon(focused.icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = look.accent)
-                Text(tr(focused.title), style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            }
+        Glass(
+            Modifier.align(Alignment.BottomEnd).offset(x = (-108).dp, y = (-48).dp),
+            radius = 18.dp
+        ) {
+            Text(tr(focused.title), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
         }
     }
 }
