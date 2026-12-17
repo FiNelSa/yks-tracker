@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.*
 import java.time.LocalDate
 import androidx.compose.material3.*
@@ -63,7 +64,7 @@ import kotlinx.coroutines.launch
 
 /** Menu (radial wheel on phones, side rail on tablets). To add one: a line here and a branch in the `when` below. */
 private enum class Tab(val title: String, val icon: ImageVector) {
-    STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add),
+    STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add), NET("Net Calculator", Icons.Default.List),
     TOPICS("Topics", Icons.Default.CheckCircle), TODO("To-do", Icons.Default.Edit), CLOCK("Clock", ClockIcon),
     CALENDAR("Calendar", Icons.Default.DateRange), SETTINGS("Settings", Icons.Default.Settings)
 }
@@ -201,6 +202,7 @@ class MainActivity : ComponentActivity() {
                             val id = db.dao().insertExam(Exam(type = "TYT", date = System.currentTimeMillis(), label = name))
                             db.dao().insertResults(rows.map { it.second.copy(examId = id) })
                             st.reset(); tab = Tab.STATS } }
+                        Tab.NET -> NetScreen()
                         Tab.TOPICS -> if (!topicsLoaded) ListSkeleton() else TopicsScreen(topicSections, done, s.topicId, { openTopic = it }) { key, v ->
                             done = if (v) done + key else done - key
                             lifecycleScope.launch { db.dao().setTopic(TopicProgress(key, v)) } }
