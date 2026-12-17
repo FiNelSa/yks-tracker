@@ -1,6 +1,5 @@
 package com.example.yks.ui
 
-import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -8,9 +7,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal data class RadialOffset(val x: Float, val y: Float)
-
-internal fun radialMagnifierSourceCenter(pointerPosition: Offset, isPressed: Boolean): Offset =
-    if (isPressed) pointerPosition else Offset.Unspecified
 
 internal data class RadialBackdropGeometry(
     val visibleSize: Float,
