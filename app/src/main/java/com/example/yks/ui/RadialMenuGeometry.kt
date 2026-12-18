@@ -102,3 +102,7 @@ internal fun dockShift(distance: Float, range: Float, maxShift: Float): Float {
 /** Signed shortest angular distance (degrees) from [fingerAngle] to [itemAngle], across the ±180° boundary. */
 internal fun dockAngleBetween(fingerAngle: Float, itemAngle: Float): Float =
     radialAngleDelta(fingerAngle, itemAngle)
+
+/** True while the tab's center lies inside the visible corner box; tabs past the clipped right/bottom edges are not rendered. */
+internal fun radialItemVisible(offset: RadialOffset, wheelCenter: Float, visibleSize: Float): Boolean =
+    wheelCenter + offset.x in 0f..visibleSize && wheelCenter + offset.y in 0f..visibleSize

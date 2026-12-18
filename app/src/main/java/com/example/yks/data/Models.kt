@@ -5,6 +5,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 enum class Outcome { CORRECT, WRONG, BLANK }
 enum class Review { NONE, LOGGED, SKIPPED }   // only meaningful for WRONG/BLANK
+/** Stored in Exam.type. AYT_SAY is a label only for now: slots still come from the TYT list. */
+enum class ExamType(val code: String) { TYT("TYT"), AYT_SAY("AYT_SAY") }
 
 /** Net = Correct - Wrong / 4 (YKS rule). */
 fun net(correct: Int, wrong: Int): Double = correct - wrong / 4.0
@@ -32,6 +34,10 @@ data class QuestionResult(
     val done: Boolean = false,
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/** Questions solved on one day (LocalDate.toEpochDay()) for a lesson key (see StudyLessons.kt: "TYT|Türkçe", "AYT|Matematik", "PARAGRAPH"). */
+@Entity(primaryKeys = ["day", "lesson"])
+data class SolvedQuestion(val day: Long, val lesson: String, val count: Int)
 
 /** One logged question joined with its exam, for the Logged questions screen. */
 data class LoggedRow(val id: Long, val label: String, val date: Long, val sectionId: String, val number: Int, val outcome: Outcome)
@@ -64,6 +70,7 @@ data class ExamSectionStatRow(
     suspend fun examSectionStats(): List<ExamSectionStatRow>
     @Query("SELECT COUNT(*) FROM QuestionResult WHERE review = 'LOGGED'")
     suspend fun loggedCount(): Int
+    @Query("SELECT type FROM Exam WHERE id = :id") suspend fun examType(id: Long): String?
     @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
     suspend fun logged(): List<LoggedRow>
     @Query("UPDATE QuestionResult SET review = 'NONE' WHERE id = :id") suspend fun unlog(id: Long)
@@ -78,10 +85,12 @@ data class ExamSectionStatRow(
     @Delete suspend fun deleteTodoNote(note: TodoNote)
     @Insert suspend fun insertSession(s: StudySession)
     @Query("SELECT * FROM StudySession ORDER BY startMs") suspend fun sessions(): List<StudySession>
+    @Query("SELECT * FROM SolvedQuestion") suspend fun solvedQuestions(): List<SolvedQuestion>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun setSolvedQuestion(s: SolvedQuestion)
 }
 
 @TypeConverters(Conv::class)
-@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class], version = 5, exportSchema = false)
+@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class, SolvedQuestion::class], version = 6, exportSchema = true)
 abstract class AppDb : RoomDatabase() { abstract fun dao(): ExamDao }
 
 /** Keeps your saved exams when the topics table is added. */
@@ -103,6 +112,11 @@ val MIGRATION_3_4 = object : Migration(3, 4) {
 val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `StudySession` ADD COLUMN `lesson` TEXT NOT NULL DEFAULT ''")
+    }
+}
+val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `SolvedQuestion` (`day` INTEGER NOT NULL, `lesson` TEXT NOT NULL, `count` INTEGER NOT NULL, PRIMARY KEY(`day`, `lesson`))")
     }
 }
 class Conv {

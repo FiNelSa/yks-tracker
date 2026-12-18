@@ -66,7 +66,7 @@ fun studySecondsByDayLesson(sessions: List<StudySession>): Map<LocalDate, Map<St
     return out
 }
 
-@Composable private fun lessonLabel(key: String): String = when {
+@Composable fun lessonLabel(key: String): String = when {
     key == LESSON_EXAM -> tr("Exam")
     key.startsWith("$LESSON_EXAM|") -> "${tr("Exam")} · ${key.substringAfter('|')}"
     key == LESSON_PARAGRAPH -> tr("Paragraph")
@@ -86,28 +86,29 @@ fun examsByDay(exams: List<ExamStat>): Map<LocalDate, List<ExamStat>> =
     return if (h > 0) "$h${tr("h")}${"%02d".format(m)}" else "$m${tr("min")}"
 }
 
-/** Month grid: each day shows its study time (darker = more) and a dot if an exam was taken. Tap a day for details. */
+/** Month grid: each day shows its study time (darker = more), solved questions and a dot if an exam was taken. Tap a day for details. */
 @Composable
-fun CalendarScreen(study: Map<LocalDate, Long>, lessons: Map<LocalDate, Map<String, Long>>, exams: Map<LocalDate, List<ExamStat>>) {
+fun CalendarScreen(study: Map<LocalDate, Long>, lessons: Map<LocalDate, Map<String, Long>>, exams: Map<LocalDate, List<ExamStat>>,
+                   questions: Map<LocalDate, Map<String, Int>>) {
     val locale = if (LocalLang.current == Lang.TR) Locale("tr") else Locale.ENGLISH
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     if (LocalWide.current) {
         Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState())) { MonthPanel(month, { month = it }, selected, { selected = it }, study, exams, locale) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), exams[selected].orEmpty(), locale) }
+            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState())) { MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale) }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale) }
         }
     } else {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            MonthPanel(month, { month = it }, selected, { selected = it }, study, exams, locale)
-            DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), exams[selected].orEmpty(), locale)
+            MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale)
+            DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale)
         }
     }
 }
 
 @Composable
 private fun MonthPanel(month: YearMonth, onMonth: (YearMonth) -> Unit, selected: LocalDate, onSelect: (LocalDate) -> Unit,
-                       study: Map<LocalDate, Long>, exams: Map<LocalDate, List<ExamStat>>, locale: Locale) {
+                       study: Map<LocalDate, Long>, questions: Map<LocalDate, Map<String, Int>>, exams: Map<LocalDate, List<ExamStat>>, locale: Locale) {
     val offset = month.atDay(1).dayOfWeek.value - 1               // weeks start on Monday
     val days = month.lengthOfMonth(); val rows = (offset + days + 6) / 7
     val today = LocalDate.now()
@@ -132,7 +133,7 @@ private fun MonthPanel(month: YearMonth, onMonth: (YearMonth) -> Unit, selected:
                     val n = r * 7 + c - offset + 1
                     if (n in 1..days) {
                         val date = month.atDay(n)
-                        DayCell(date, study[date] ?: 0L, exams[date]?.size ?: 0, date == selected, date == today, { onSelect(date) }, Modifier.weight(1f))
+                        DayCell(date, study[date] ?: 0L, questions[date]?.values?.sum() ?: 0, exams[date]?.size ?: 0, date == selected, date == today, { onSelect(date) }, Modifier.weight(1f))
                     } else Spacer(Modifier.weight(1f))
                 }
             }
@@ -141,7 +142,7 @@ private fun MonthPanel(month: YearMonth, onMonth: (YearMonth) -> Unit, selected:
 }
 
 @Composable
-private fun DayCell(date: LocalDate, secs: Long, examCount: Int, selected: Boolean, today: Boolean, onClick: () -> Unit, modifier: Modifier) {
+private fun DayCell(date: LocalDate, secs: Long, questionCount: Int, examCount: Int, selected: Boolean, today: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(14.dp)
     val heat = (secs / (4f * 3600f)).coerceIn(0f, 1f)                 // 4h of study = darkest
@@ -151,12 +152,13 @@ private fun DayCell(date: LocalDate, secs: Long, examCount: Int, selected: Boole
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
         Text("${date.dayOfMonth}", style = MaterialTheme.typography.labelLarge, fontWeight = if (today) FontWeight.Bold else FontWeight.Normal)
         Text(if (secs >= 60) durShort(secs) else "", fontSize = 9.sp, maxLines = 1, softWrap = false)
+        Text(if (questionCount > 0) "$questionCount ${tr("Q")}" else "", fontSize = 9.sp, maxLines = 1, softWrap = false)
         Box(Modifier.size(6.dp).background(if (examCount > 0) look.accent2 else Color.Transparent, CircleShape))
     }
 }
 
 @Composable
-private fun DayPanel(day: LocalDate, secs: Long, lessonSecs: Map<String, Long>, dayExams: List<ExamStat>, locale: Locale) {
+private fun DayPanel(day: LocalDate, secs: Long, lessonSecs: Map<String, Long>, solved: Map<String, Int>, dayExams: List<ExamStat>, locale: Locale) {
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", locale) }
     Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(day.format(dayFormatter), style = MaterialTheme.typography.titleMedium)
@@ -166,6 +168,10 @@ private fun DayPanel(day: LocalDate, secs: Long, lessonSecs: Map<String, Long>, 
             Text(tr("By lesson"), style = MaterialTheme.typography.labelLarge)
             byLesson.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(lessonLabel(e.key)); Text(durText(e.value)) } }
         }
+        Text(tr("Solved questions"), style = MaterialTheme.typography.labelLarge)
+        val solvedByLesson = solved.entries.filter { it.value > 0 }.sortedByDescending { it.value }
+        if (solvedByLesson.isEmpty()) Text(tr("No questions solved on this day"), style = MaterialTheme.typography.bodySmall)
+        solvedByLesson.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(lessonLabel(e.key)); Text("${e.value}") } }
         Text(tr("Exams"), style = MaterialTheme.typography.labelLarge)
         if (dayExams.isEmpty()) Text(tr("No exams on this day"), style = MaterialTheme.typography.bodySmall)
         dayExams.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(e.label); Text("${tr("Net")} ${"%.2f".format(e.netScore)}") } }

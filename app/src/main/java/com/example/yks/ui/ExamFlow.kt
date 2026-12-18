@@ -23,6 +23,12 @@ import kotlinx.coroutines.launch
 
 data class Slot(val sectionId: String, val sectionName: String, val number: Int)
 
+/** "AYT Sayısal" is the same in both languages. */
+@Composable internal fun examTypeLabel(t: ExamType): String = when (t) {
+    ExamType.TYT -> "TYT"
+    ExamType.AYT_SAY -> "AYT Sayısal"
+}
+
 enum class InputMode(val label: String) { SWIPE("Swipe"), BUTTONS("Buttons"), OPTIC("Optic form") }
 
 /** Exam progress lives here (owned by the app shell) so switching tabs mid-exam loses nothing. */
@@ -32,10 +38,13 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     var ri by mutableStateOf(0)
     var confirmed by mutableStateOf(false)            // optic form: "Continue to review" pressed
     var name by mutableStateOf("")                   // exam name typed on the final screen
-    var mode by mutableStateOf(initialMode); private set
+    var examType by mutableStateOf(ExamType.TYT)     // TYT / AYT Sayısal (stored on the exam; TYT question set for now)
+    var mode by mutableStateOf(initialMode); internal set
     var persist: (InputMode) -> Unit = {}
     fun changeMode(m: InputMode) { mode = m; persist(m) }
-    fun reset() { for (i in answers.indices) answers[i] = null; reviews.clear(); ri = 0; confirmed = false; name = "" }
+    fun reset() {
+        for (i in answers.indices) answers[i] = null; reviews.clear(); ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
+    }
 }
 
 /** Optic-form pages: the four TYT booklets in answer-sheet order. */
@@ -51,7 +60,7 @@ private data class OpticPage(val title: String, val sections: List<OpticSection>
  * Swipe: up=correct, right=wrong, left=blank; right=log, left=skip. Step 2 uses buttons unless the mode is Swipe.
  */
 @Composable
-fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, List<Pair<Slot, QuestionResult>>) -> Unit) {
+fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<Pair<Slot, QuestionResult>>) -> Unit) {
     val a = st.answers
     val next = a.indexOfFirst { it == null }
     val optic = st.mode == InputMode.OPTIC
@@ -109,10 +118,17 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, List<Pair<Slot, 
                 Text("${tr("Net")}: ${"%.2f".format(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
                 Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
                 Spacer(Modifier.height(16.dp))
+                Text(tr("Exam type"), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ExamType.values().forEach { t ->
+                        FilterChip(st.examType == t, { st.examType = t }, { Text(examTypeLabel(t)) })
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
                 Spacer(Modifier.height(12.dp))
-                Button({ onDone(st.name.trim(), slots.indices.map { slots[it] to QuestionResult(examId = 0, sectionId = slots[it].sectionId,
+                Button({ onDone(st.name.trim(), st.examType, slots.indices.map { slots[it] to QuestionResult(examId = 0, sectionId = slots[it].sectionId,
                     number = slots[it].number, outcome = a[it]!!, review = st.reviews[it] ?: Review.NONE) }) },
                     enabled = st.name.isNotBlank()) { Text(tr("Save exam")) }
             }

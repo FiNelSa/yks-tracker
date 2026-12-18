@@ -72,6 +72,14 @@ class RadialMenuGeometryTest {
     }
 
     @Test
+    fun atRestOnlyTabsInsideTheVisibleCornerBoxAreRendered() {
+        val visible = (0 until 9).filter { i ->
+            radialItemVisible(radialItemOffset(i, itemCount = 9, rotationDegrees = 0f, radius = 90f), wheelCenter = 120f, visibleSize = 176f)
+        }
+        assertEquals(listOf(0, 1, 2, 7, 8), visible)
+    }
+
+    @Test
     fun selectedIndexWrapsForClockwiseAndCounterclockwiseRotations() {
         assertEquals(1, radialSelectedIndex(itemCount = 6, rotationDegrees = -60f))
         assertEquals(5, radialSelectedIndex(itemCount = 6, rotationDegrees = 60f))

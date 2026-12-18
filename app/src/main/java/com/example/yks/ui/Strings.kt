@@ -29,7 +29,7 @@ private val TR_DICT = mapOf(
     "Couldn't check for updates. Check your connection and try again." to "Güncellemeler kontrol edilemedi. Bağlantını kontrol edip tekrar dene.",
     "Swipe" to "Kaydır", "Buttons" to "Butonlar", "Optic form" to "Optik form",
     "No exams yet. Open Add Exam and go through your first mock." to "Henüz sınav yok. Sınav Ekle'yi açıp ilk denemeni gir.",
-    "Latest net" to "Son net", "Best" to "En iyi", "Average" to "Ortalama", "exams" to "sınav",
+    "Latest net" to "Son net", "Best" to "En iyi", "Average" to "Ortalama", "exams" to "sınav", "Exam type" to "Sınav türü",
     "Where you lose the most net" to "En çok net kaybettiğin yerler",
     "A wrong costs 1.25, a blank costs 1.0" to "Bir yanlış 1,25, bir boş 1,0 net götürür",
     "Exams" to "Sınavlar", "w" to "y", "b" to "b", "Net" to "Net", "correct" to "doğru", "wrong" to "yanlış", "blank" to "boş",
@@ -54,5 +54,8 @@ private val TR_DICT = mapOf(
     "Title" to "Başlık", "Note" to "Not", "Save note" to "Notu kaydet", "Untitled note" to "Başlıksız not",
     "What are you studying?" to "Ne çalışacaksın?", "Choose a lesson" to "Ders seç", "Exam" to "Deneme sınavı", "Paragraph" to "Paragraf",
     "Other" to "Diğer", "Back" to "Geri", "By lesson" to "Derslere göre", "Which exam?" to "Hangi sınav?",
-    "Delete note" to "Notu sil", "Delete note?" to "Not silinsin mi?", "This note will be deleted permanently." to "Bu not kalıcı olarak silinecek."
+    "Delete note" to "Notu sil", "Delete note?" to "Not silinsin mi?", "This note will be deleted permanently." to "Bu not kalıcı olarak silinecek.",
+    "Questions" to "Sorular", "Solved questions" to "Çözülen sorular", "No questions solved on this day" to "Bu gün çözülen soru yok",
+    "Questions solved" to "Çözülen soru", "Save" to "Kaydet",
+    "Tap a lesson to log solved questions" to "Çözülen soruları girmek için bir derse dokun"
 )
