@@ -3,6 +3,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.SoundEffectConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -12,12 +14,16 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.*
 import java.time.LocalDate
 import androidx.compose.material3.*
@@ -25,11 +31,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.room.Room
@@ -40,12 +55,16 @@ import org.json.JSONException
 import java.io.IOException
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Menu (radial wheel on phones, side rail on tablets). To add one: a line here and a branch in the `when` below. */
 private enum class Tab(val title: String, val icon: ImageVector) {
-    STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add),
+    STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add), NET("Net Calculator", Icons.Default.List),
     TOPICS("Topics", Icons.Default.CheckCircle), TODO("To-do", Icons.Default.Edit), CLOCK("Clock", ClockIcon),
     CALENDAR("Calendar", Icons.Default.DateRange), SETTINGS("Settings", Icons.Default.Settings)
 }
@@ -183,6 +202,7 @@ class MainActivity : ComponentActivity() {
                             val id = db.dao().insertExam(Exam(type = "TYT", date = System.currentTimeMillis(), label = name))
                             db.dao().insertResults(rows.map { it.second.copy(examId = id) })
                             st.reset(); tab = Tab.STATS } }
+                        Tab.NET -> NetScreen()
                         Tab.TOPICS -> if (!topicsLoaded) ListSkeleton() else TopicsScreen(topicSections, done, s.topicId, { openTopic = it }) { key, v ->
                             done = if (v) done + key else done - key
                             lifecycleScope.launch { db.dao().setTopic(TopicProgress(key, v)) } }
@@ -252,9 +272,7 @@ private fun Shell(
         CompositionLocalProvider(LocalWide provides wide) {
             Row(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
                 if (wide) Glass(Modifier.padding(vertical = 8.dp).padding(end = 12.dp).fillMaxHeight(), radius = 32.dp) {   // side rail
-                    Column(Modifier.padding(8.dp).width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Tab.values().forEach { t -> NavItem(t, t == tab, true, Modifier.fillMaxWidth()) { onTab(t) } }
-                    }
+                    DockRail(tab, onTab)
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Glass(Modifier.fillMaxWidth().padding(top = 8.dp), radius = 28.dp) {            // top island: active menu
@@ -279,64 +297,221 @@ private fun Shell(
     }
 }
 
+/** Tablet side rail as a vertical Dock: slide a finger along it and the icons swell. */
+@Composable
+private fun DockRail(tab: Tab, onTab: (Tab) -> Unit) {
+    var fingerY by remember { mutableFloatStateOf(0f) }
+    var touching by remember { mutableStateOf(false) }
+    val engage by animateFloatAsState(if (touching) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "rail-dock")
+    val centers = remember { mutableStateMapOf<Tab, Float>() }
+    Column(
+        Modifier.padding(8.dp).width(96.dp).pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                fingerY = down.position.y
+                touching = true
+                try {
+                    do {
+                        val change = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id }
+                        if (change != null) fingerY = change.position.y
+                    } while (change?.pressed == true)
+                } finally {
+                    touching = false
+                }
+            }
+        },
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Tab.values().forEach { t ->
+            NavItem(t, t == tab, true, Modifier.fillMaxWidth()
+                .onGloballyPositioned { centers[t] = it.positionInParent().y + it.size.height / 2f }
+                .graphicsLayer {
+                    val distance = (centers[t] ?: 0f) - fingerY
+                    val s = 1f + 0.3f * dockInfluence(distance, 130.dp.toPx()) * engage
+                    scaleX = s; scaleY = s
+                    translationY = dockShift(distance, 130.dp.toPx(), 10.dp.toPx()) * engage
+                }) { onTab(t) }
+        }
+    }
+}
+
 @Composable
 private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val tabs = remember { Tab.values().toList() }
     val step = 360f / tabs.size
     val activeIndex = tabs.indexOf(tab)
     var rotation by remember { mutableFloatStateOf(-activeIndex * step) }
-    LaunchedEffect(tab) { rotation = -activeIndex * step }
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    var spinJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(tab) {
+        spinJob?.cancel()
+        rotation = -activeIndex * step
+    }
     val focusedIndex = radialSelectedIndex(tabs.size, rotation)
     val focused = tabs[focusedIndex]
     val look = LocalLook.current
-    val backdrop = radialBackdropGeometry(visibleSize = 88f)
+    val backdrop = radialBackdropGeometry(visibleSize = 176f, circleSize = 240f)
+    val wheelCenter = backdrop.circleSize / 2f
+    val itemSize = 56f
+    val hubSize = 88f
+    var finger by remember { mutableStateOf(Offset.Zero) }          // dp, kept after release so icons settle smoothly
+    var touching by remember { mutableStateOf(false) }
+    val engage by animateFloatAsState(if (touching) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "dock")
+    val fingerAngle = atan2(finger.y - wheelCenter, finger.x - wheelCenter) * 180f / PI.toFloat()
+    // no magnification while the finger rests on the hub
+    val onRing = hypot(finger.x - wheelCenter, finger.y - wheelCenter) > hubSize / 2f
+    val dockRange = 115f
 
     Box(Modifier.fillMaxSize()) {
         Box(
-            Modifier.align(Alignment.BottomEnd).size(backdrop.visibleSize.dp).clipToBounds()
-                .pointerInput(tabs.size, activeIndex, onTab) {
+            Modifier.align(Alignment.BottomEnd).size(backdrop.visibleSize.dp)
+                // clip only right/bottom, so grown icons and the name bubble can rise above the wheel
+                .drawWithContent { clipRect(left = -size.width, top = -size.height) { this@drawWithContent.drawContent() } }
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial
+                        )
+                        finger = down.position / density
+                        touching = true
+                        try {
+                            var pressed = true
+                            while (pressed) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                if (change == null) {
+                                    break
+                                }
+                                finger = change.position / density
+                                pressed = change.pressed
+                            }
+                        } finally {
+                            touching = false
+                        }
+                    }
+                }
+                .pointerInput(tabs.size, activeIndex, onTab, view, backdrop) {
             var previousAngle = 0f
+            var previousEventTime = 0L
+            var hasPreviousDragSample = false
+            var angularVelocity = 0f
             fun angleAt(point: Offset): Float =
-                (atan2(point.y - size.height, point.x - size.width) * 180f / PI).toFloat()
+                (atan2(
+                    point.y - size.height * wheelCenter / backdrop.visibleSize,
+                    point.x - size.width * wheelCenter / backdrop.visibleSize
+                ) * 180f / PI).toFloat()
 
             detectDragGestures(
-                onDragStart = { previousAngle = angleAt(it) },
-                onDragEnd = {
-                    val index = radialSelectedIndex(tabs.size, rotation)
-                    rotation = -index * step
-                    onTab(tabs[index])
+                onDragStart = {
+                    spinJob?.cancel()
+                    previousAngle = angleAt(it)
+                    previousEventTime = 0L
+                    hasPreviousDragSample = false
+                    angularVelocity = 0f
                 },
-                onDragCancel = { rotation = -activeIndex * step }
+                onDragEnd = {
+                    spinJob?.cancel()
+                    val releaseVelocity = if (hasPreviousDragSample) {
+                        val sampleAgeMillis = (SystemClock.uptimeMillis() - previousEventTime).coerceAtLeast(0L)
+                        radialReleaseVelocity(angularVelocity, sampleAgeMillis)
+                    } else {
+                        0f
+                    }
+                    val coast = radialCoastDegrees(releaseVelocity, tabs.size)
+                    spinJob = scope.launch {
+                        if (coast != 0f) {
+                            var lastRotation = rotation
+                            animate(
+                                initialValue = rotation,
+                                targetValue = rotation + coast,
+                                animationSpec = tween(durationMillis = 420, easing = LinearOutSlowInEasing)
+                            ) { value, _ ->
+                                repeat(radialCrossedSlotCount(lastRotation, value, tabs.size)) {
+                                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                                }
+                                lastRotation = value
+                                rotation = value
+                            }
+                        }
+                        val index = radialSelectedIndex(tabs.size, rotation)
+                        animate(
+                            initialValue = rotation,
+                            targetValue = -index * step,
+                            animationSpec = spring(Spring.DampingRatioMediumBouncy)
+                        ) { value, _ -> rotation = value }
+                        onTab(tabs[index])
+                    }
+                },
+                onDragCancel = {
+                    spinJob?.cancel()
+                    rotation = -activeIndex * step
+                }
             ) { change, _ ->
                 val angle = angleAt(change.position)
-                var delta = angle - previousAngle
-                if (delta > 180f) delta -= 360f
-                if (delta < -180f) delta += 360f
+                val delta = radialAngleDelta(previousAngle, angle)
+                if (hasPreviousDragSample) {
+                    val elapsedMillis = change.uptimeMillis - previousEventTime
+                    if (elapsedMillis > 0) {
+                        val sampleVelocity = delta * 1000f / elapsedMillis
+                        angularVelocity = angularVelocity * 0.25f + sampleVelocity * 0.75f
+                    }
+                }
                 rotation += delta
                 previousAngle = angle
+                previousEventTime = change.uptimeMillis
+                hasPreviousDragSample = true
                 change.consume()
             }
             }
         ) {
             Glass(
-                Modifier.offset(x = backdrop.offsetFromViewport.dp, y = backdrop.offsetFromViewport.dp)
+                Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
                     .requiredSize(backdrop.circleSize.dp),
                 radius = (backdrop.circleSize / 2f).dp
             ) {}
             tabs.forEachIndexed { index, item ->
-                val offset = radialItemOffset(index, tabs.size, rotation, radius = 60f)
+                val angle = radialItemAngle(index, tabs.size, rotation)
+                // arc distance (dp) between this icon and the finger along the ring
+                val distance = dockAngleBetween(fingerAngle, angle) * PI.toFloat() / 180f * 80f
+                val amount = if (onRing) engage else 0f
+                val influence = dockInfluence(distance, dockRange) * amount
                 val selected = index == focusedIndex
                 val scale by animateFloatAsState(
                     if (selected) 1.15f else 1f,
                     spring(Spring.DampingRatioMediumBouncy),
                     label = "radial-item-scale"
                 )
+                val size = maxOf(scale, 1f + 0.6f * influence)
+                val shifted = (angle + dockShift(distance, dockRange, 7f) * amount) * PI.toFloat() / 180f
+                val radius = 80f + 0.5f * itemSize * 0.6f * influence       // grow outward, like rising from the Dock
+                val offset = Offset(cos(shifted) * radius, sin(shifted) * radius)
+                if (influence > 0.7f) Box(                                   // name bubble
+                    Modifier.offset(
+                        x = (wheelCenter + offset.x - 60f).dp,
+                        y = (wheelCenter + offset.y - itemSize * size / 2f - 34f).dp
+                    ).requiredWidth(120.dp).zIndex(10f).graphicsLayer { alpha = engage },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(tr(item.title), Modifier.background(look.solid, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium, color = look.text, maxLines = 1)
+                        Canvas(Modifier.size(12.dp, 6.dp)) {
+                            drawPath(Path().apply { moveTo(0f, 0f); lineTo(this@Canvas.size.width, 0f); lineTo(this@Canvas.size.width / 2f, this@Canvas.size.height); close() }, look.solid)
+                        }
+                    }
+                }
                 Box(
-                    Modifier.offset(x = (88f + offset.x - 24f).dp, y = (88f + offset.y - 24f).dp)
-                        .size(48.dp).graphicsLayer { scaleX = scale; scaleY = scale }
+                    Modifier.zIndex(size).offset(
+                        x = (wheelCenter + offset.x - itemSize / 2f).dp,
+                        y = (wheelCenter + offset.y - itemSize / 2f).dp
+                    )
+                        .size(itemSize.dp).graphicsLayer { scaleX = size; scaleY = size }
                         .clip(CircleShape)
                         .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
                         .clickable {
+                            spinJob?.cancel()
                             rotation = -index * step
                             onTab(item)
                         },
@@ -345,13 +520,28 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                     Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
                 }
             }
-        }
-        Glass(
-            Modifier.align(Alignment.BottomEnd).offset(x = (-108).dp, y = (-48).dp),
-            radius = 18.dp
-        ) {
-            Text(tr(focused.title), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
+            Glass(
+                Modifier.offset(
+                    x = (wheelCenter - hubSize / 2f).dp,
+                    y = (wheelCenter - hubSize / 2f).dp
+                ).size(hubSize.dp),
+                radius = (hubSize / 2f).dp
+            ) {
+                Column(
+                    Modifier.fillMaxSize().padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(focused.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
+                    Text(
+                        tr(focused.title),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }
