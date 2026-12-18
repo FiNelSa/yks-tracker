@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val db = Room.databaseBuilder(this, AppDb::class.java, "yks.db")
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build()
         val prefs = getSharedPreferences("yks", MODE_PRIVATE)
         val order = listOf("tr", "hist", "geo", "phil", "rel", "math", "phy", "chem", "bio")   // Turkish, Social, Math, Science
 
@@ -108,6 +108,8 @@ class MainActivity : ComponentActivity() {
             var studyActive by remember { mutableStateOf(prefs.getBoolean("studyActive", false)) }
             var studyStart by remember { mutableStateOf(prefs.getLong("studyStart", 0L)) }
             var studyBase by remember { mutableStateOf(prefs.getLong("studyBase", 0L)) }
+            var studyLesson by remember { mutableStateOf(prefs.getString("studyLesson", "") ?: "") }   // what the running session is spent on
+            var pickLesson by remember { mutableStateOf(false) }
             var sessions by remember { mutableStateOf<List<StudySession>>(emptyList()) }
             var clock24 by remember { mutableStateOf(prefs.getBoolean("clock24", false)) }
             var updateCheck by remember { mutableStateOf<UpdateCheckResult?>(null) }
@@ -141,21 +143,23 @@ class MainActivity : ComponentActivity() {
             }
 
             val studyMap = remember(sessions) { studySecondsByDay(sessions) }
+            val lessonMap = remember(sessions) { studySecondsByDayLesson(sessions) }
             val examDays = remember(exams) { examsByDay(exams) }
             val saveStudy = { prefs.edit {
                 putBoolean("studyActive", studyActive)
                 putLong("studyStart", studyStart)
                 putLong("studyBase", studyBase)
+                putString("studyLesson", studyLesson)
             } }
             // Each stretch between pauses is saved as its own session row, so pauses never count as study time.
             val commitStretch = {
                 val start = studyStart; val end = System.currentTimeMillis()
                 if (start > 0 && end - start >= 2000) {
                     studyBase += (end - start) / 1000
-                    lifecycleScope.launch { db.dao().insertSession(StudySession(startMs = start, endMs = end)); reload++ }
+                    lifecycleScope.launch { db.dao().insertSession(StudySession(startMs = start, endMs = end, lesson = studyLesson)); reload++ }
                 }
             }
-            val startStudy = { studyActive = true; studyBase = 0L; studyStart = System.currentTimeMillis(); saveStudy() }
+            val startStudy: (String) -> Unit = { lesson -> studyLesson = lesson; studyActive = true; studyBase = 0L; studyStart = System.currentTimeMillis(); saveStudy() }
             val pauseStudy = { commitStretch(); studyStart = 0L; saveStudy() }
             val resumeStudy = { studyStart = System.currentTimeMillis(); saveStudy() }
             val stopStudy = { commitStretch(); studyActive = false; studyStart = 0L; studyBase = 0L; saveStudy() }
@@ -224,8 +228,8 @@ class MainActivity : ComponentActivity() {
                                 todoNotes = dao.todoNotes()
                             } }
                         )
-                        Tab.CLOCK -> ClockScreen(clock24, studyMap[LocalDate.now()] ?: 0L, startStudy)
-                        Tab.CALENDAR -> if (!statsLoaded) ListSkeleton() else CalendarScreen(studyMap, examDays)
+                        Tab.CLOCK -> ClockScreen(clock24, studyMap[LocalDate.now()] ?: 0L) { pickLesson = true }
+                        Tab.CALENDAR -> if (!statsLoaded) ListSkeleton() else CalendarScreen(studyMap, lessonMap, examDays)
                         Tab.SETTINGS -> SettingsScreen(st.mode, { st.changeMode(it) },
                             hue, { hue = it; prefs.edit { putFloat("hue", it) } },
                             dark, { dark = it; prefs.edit { putBoolean("dark", it) } },
@@ -237,6 +241,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (studyActive) StudyScreen(studyStart > 0, studyStart, studyBase, pauseStudy, resumeStudy, stopStudy)   // covers the whole app
+                if (pickLesson) LessonPickerDialog(onPick = { pickLesson = false; startStudy(it) }, onDismiss = { pickLesson = false })
                 toDelete?.let { e ->
                     AlertDialog(onDismissRequest = { toDelete = null }, containerColor = LocalLook.current.solid,
                         title = { Text(tr("Delete this exam?")) },

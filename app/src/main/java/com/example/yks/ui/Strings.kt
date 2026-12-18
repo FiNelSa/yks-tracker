@@ -52,5 +52,7 @@ private val TR_DICT = mapOf(
     "To-do" to "Yapılacaklar", "Notes" to "Notlar", "Add note" to "Not ekle", "No notes yet" to "Henüz not yok",
     "Tap + to write a note" to "Not yazmak için + simgesine dokun", "New note" to "Yeni not", "Edit note" to "Notu düzenle",
     "Title" to "Başlık", "Note" to "Not", "Save note" to "Notu kaydet", "Untitled note" to "Başlıksız not",
+    "What are you studying?" to "Ne çalışacaksın?", "Choose a lesson" to "Ders seç", "Exam" to "Deneme sınavı", "Paragraph" to "Paragraf",
+    "Other" to "Diğer", "Back" to "Geri", "By lesson" to "Derslere göre", "Which exam?" to "Hangi sınav?",
     "Delete note" to "Notu sil", "Delete note?" to "Not silinsin mi?", "This note will be deleted permanently." to "Bu not kalıcı olarak silinecek."
 )

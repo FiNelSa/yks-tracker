@@ -43,7 +43,10 @@ data class ExamSectionStatRow(
 )
 
 /** One study session recorded by the Clock screen (epoch milliseconds). */
-@Entity data class StudySession(@PrimaryKey(autoGenerate = true) val id: Long = 0, val startMs: Long, val endMs: Long)
+@Entity data class StudySession(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val startMs: Long, val endMs: Long,
+    val lesson: String = ""   // see StudyLessons.kt: "TYT|Türkçe", "AYT|Fizik", "EXAM", "PARAGRAPH", "" = older sessions
+)
 
 @Dao interface ExamDao {
     @Insert suspend fun insertExam(e: Exam): Long
@@ -78,7 +81,7 @@ data class ExamSectionStatRow(
 }
 
 @TypeConverters(Conv::class)
-@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class], version = 4, exportSchema = false)
+@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class], version = 5, exportSchema = false)
 abstract class AppDb : RoomDatabase() { abstract fun dao(): ExamDao }
 
 /** Keeps your saved exams when the topics table is added. */
@@ -95,6 +98,11 @@ val MIGRATION_2_3 = object : Migration(2, 3) {
 val MIGRATION_3_4 = object : Migration(3, 4) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `TodoNote` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `header` TEXT NOT NULL, `body` TEXT NOT NULL, `done` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL)")
+    }
+}
+val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `StudySession` ADD COLUMN `lesson` TEXT NOT NULL DEFAULT ''")
     }
 }
 class Conv {

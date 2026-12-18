@@ -85,3 +85,20 @@ internal fun radialCrossedSlotCount(
     val toSlot = (-toRotationDegrees / slotSize).roundToInt()
     return abs(toSlot - fromSlot)
 }
+
+/** 1 right under the finger, fading linearly to 0 at [range] (and beyond). */
+internal fun dockInfluence(distance: Float, range: Float): Float {
+    require(range > 0f)
+    return (1f - abs(distance) / range).coerceIn(0f, 1f)
+}
+
+/** Push items away from the finger: 0 at the finger, up to [maxShift] (signed like [distance]) at [range] and beyond. */
+internal fun dockShift(distance: Float, range: Float, maxShift: Float): Float {
+    require(range > 0f)
+    val away = (abs(distance) / range).coerceIn(0f, 1f)
+    return (if (distance < 0f) -1f else 1f) * maxShift * away
+}
+
+/** Signed shortest angular distance (degrees) from [fingerAngle] to [itemAngle], across the ±180° boundary. */
+internal fun dockAngleBetween(fingerAngle: Float, itemAngle: Float): Float =
+    radialAngleDelta(fingerAngle, itemAngle)
