@@ -20,7 +20,7 @@ fun SwipeCard(key: Any, allowed: Set<Dir>, onSwipe: (Dir) -> Unit, content: @Com
     var w by remember { mutableStateOf(1) }; var h by remember { mutableStateOf(1) }
     val scope = rememberCoroutineScope()
     val enter = remember(key) { Animatable(0.9f) }
-    LaunchedEffect(key) { enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
+    LaunchedEffect(key) { enter.animateTo(1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium)) }
     Box(Modifier.onSizeChanged { w = it.width; h = it.height }
         .graphicsLayer {
             scaleX = enter.value; scaleY = enter.value

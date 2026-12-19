@@ -57,7 +57,8 @@ fun TodoScreen(
                             note = note,
                             onEdit = { draft = NoteDraft(note.id, note.header, note.body, note.done, note.createdAt) },
                             onToggle = { onToggle(note, it) },
-                            onDelete = { noteToDelete = note }
+                            onDelete = { noteToDelete = note },
+                            modifier = Modifier.animateItem()
                         )
                     }
                 }
@@ -132,10 +133,11 @@ private fun NoteCard(
     note: TodoNote,
     onEdit: () -> Unit,
     onToggle: (Boolean) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val decoration = if (note.done) TextDecoration.LineThrough else null
-    Glass(Modifier.fillMaxWidth(), radius = 20.dp, onClick = onEdit) {
+    Glass(modifier.fillMaxWidth(), radius = 20.dp, onClick = onEdit) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically

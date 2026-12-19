@@ -18,7 +18,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,7 +39,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /** Menu (radial wheel on phones, side rail on tablets). To add one: a line here and a branch in the `when` in App. */
-internal enum class Tab(val title: String, val icon: ImageVector) {
+enum class Tab(val title: String, val icon: ImageVector) {
     STATS("Stats", Icons.Default.Home), ADD("Add Exam", Icons.Default.Add), NET("Net Calculator", Icons.Default.List),
     TOPICS("Topics", Icons.Default.CheckCircle), QUESTIONS("Questions", Icons.Default.Check), TODO("To-do", Icons.Default.Edit), CLOCK("Clock", ClockIcon),
     CALENDAR("Calendar", Icons.Default.DateRange), SETTINGS("Settings", Icons.Default.Settings)
@@ -73,7 +71,7 @@ private object RadialWheel {
 }
 
 /** What is on screen; AnimatedContent animates whenever this changes. */
-internal data class Screen(val tab: Tab, val examDate: Long? = null, val topicId: String? = null, val logged: Boolean = false)
+data class Screen(val tab: Tab, val examDate: Long? = null, val topicId: String? = null, val logged: Boolean = false)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -169,15 +167,22 @@ private fun Shell(
                         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AnimatedVisibility(canGoBack) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
                             if (!canGoBack) Spacer(Modifier.width(12.dp))
-                            Crossfade(title, label = "title") { Text(tr(it), style = MaterialTheme.typography.titleLarge) }
+                            Crossfade(title, animationSpec = tween(240, easing = FastOutSlowInEasing), label = "title") {
+                                Text(tr(it), style = MaterialTheme.typography.titleLarge)
+                            }
                         }
                     }
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {   // menu content (centred, max 900dp on tablets)
                         AnimatedContent(screen, Modifier.widthIn(max = 900.dp).fillMaxSize(), transitionSpec = {
-                            (fadeIn(tween(260)) + slideInVertically(tween(260)) { it / 24 }) togetherWith fadeOut(tween(120))
+                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it / 28 } +
+                                scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)) togetherWith
+                                (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.992f))
                         }, label = "screen") { content(it) }
                     }
-                    AnimatedVisibility(barVisible, enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it }) {
+                    AnimatedVisibility(barVisible,
+                        enter = fadeIn(tween(200)) + slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it },
+                        exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it }) {
                         Box(Modifier.padding(bottom = 8.dp).widthIn(max = 900.dp)) { bar() }          // logged questions bar
                     }
                 }
@@ -230,29 +235,35 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val tabs = remember { Tab.values().toList() }
     val step = 360f / tabs.size
     val activeIndex = tabs.indexOf(tab)
-    var rotation by remember { mutableFloatStateOf(-activeIndex * step) }
+    val rotation = remember { mutableFloatStateOf(-activeIndex * step) }
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     var spinJob by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(tab) {
         spinJob?.cancel()
-        rotation = -activeIndex * step
+        rotation.floatValue = -activeIndex * step
     }
-    val focusedIndex = radialSelectedIndex(tabs.size, rotation)
+    // Derived so the hub/crossfade only recompose when the focused tab actually changes, not every spin frame.
+    val focusedIndex by remember(tabs.size) { derivedStateOf { radialSelectedIndex(tabs.size, rotation.floatValue) } }
     val focused = tabs[focusedIndex]
     val look = LocalLook.current
-    val backdrop = radialBackdropGeometry(visibleSize = RadialWheel.VisibleSize, circleSize = RadialWheel.CircleSize)
+    val backdrop = remember { radialBackdropGeometry(visibleSize = RadialWheel.VisibleSize, circleSize = RadialWheel.CircleSize) }
     val wheelCenter = backdrop.circleSize / 2f
     val itemSize = RadialWheel.ItemSize
     val ringRadius = RadialWheel.RingRadius
     val hubSize = RadialWheel.HubSize
-    var finger by remember { mutableStateOf(Offset.Zero) }          // dp, kept after release so icons settle smoothly
+    val finger = remember { mutableStateOf(Offset.Zero) }   // dp, kept after release so icons settle smoothly
     var touching by remember { mutableStateOf(false) }
-    val engage by animateFloatAsState(if (touching) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "dock")
-    val fingerAngle = atan2(finger.y - wheelCenter, finger.x - wheelCenter) * 180f / PI.toFloat()
-    // no magnification while the finger rests on the hub
-    val onRing = hypot(finger.x - wheelCenter, finger.y - wheelCenter) > hubSize / 2f
+    val engage = animateFloatAsState(if (touching) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "dock")
     val dockRange = RadialWheel.DockRange
+    // Remembered so a spin only recomposes the tabs whose selected state actually changed.
+    val onSelect = remember(tabs, onTab, step) {
+        { index: Int, item: Tab ->
+            spinJob?.cancel()
+            rotation.floatValue = -index * step
+            onTab(item)
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Box(
@@ -265,7 +276,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                             requireUnconsumed = false,
                             pass = PointerEventPass.Initial
                         )
-                        finger = down.position / density
+                        finger.value = down.position / density
                         touching = true
                         try {
                             var pressed = true
@@ -275,7 +286,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                                 if (change == null) {
                                     break
                                 }
-                                finger = change.position / density
+                                finger.value = change.position / density
                                 pressed = change.pressed
                             }
                         } finally {
@@ -313,31 +324,31 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                     val coast = radialCoastDegrees(releaseVelocity, tabs.size)
                     spinJob = scope.launch {
                         if (coast != 0f) {
-                            var lastRotation = rotation
+                            var lastRotation = rotation.floatValue
                             animate(
-                                initialValue = rotation,
-                                targetValue = rotation + coast,
+                                initialValue = lastRotation,
+                                targetValue = lastRotation + coast,
                                 animationSpec = tween(durationMillis = 420, easing = LinearOutSlowInEasing)
                             ) { value, _ ->
                                 repeat(radialCrossedSlotCount(lastRotation, value, tabs.size)) {
                                     view.playSoundEffect(SoundEffectConstants.CLICK)
                                 }
                                 lastRotation = value
-                                rotation = value
+                                rotation.floatValue = value
                             }
                         }
-                        val index = radialSelectedIndex(tabs.size, rotation)
+                        val index = radialSelectedIndex(tabs.size, rotation.floatValue)
                         animate(
-                            initialValue = rotation,
+                            initialValue = rotation.floatValue,
                             targetValue = -index * step,
                             animationSpec = spring(Spring.DampingRatioMediumBouncy)
-                        ) { value, _ -> rotation = value }
+                        ) { value, _ -> rotation.floatValue = value }
                         onTab(tabs[index])
                     }
                 },
                 onDragCancel = {
                     spinJob?.cancel()
-                    rotation = -activeIndex * step
+                    rotation.floatValue = -activeIndex * step
                 }
             ) { change, _ ->
                 val angle = angleAt(change.position)
@@ -349,91 +360,133 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                         angularVelocity = angularVelocity * 0.25f + sampleVelocity * 0.75f
                     }
                 }
-                rotation += delta
+                rotation.floatValue += delta
                 previousAngle = angle
                 previousEventTime = change.uptimeMillis
                 hasPreviousDragSample = true
                 change.consume()
             }
-            }
+        }
         ) {
             Glass(
                 Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
                     .requiredSize(backdrop.circleSize.dp),
-                radius = (backdrop.circleSize / 2f).dp
+                radius = (backdrop.circleSize / 2f).dp,
+                solid = true
             ) {}
             tabs.forEachIndexed { index, item ->
-                val angle = radialItemAngle(index, tabs.size, rotation)
-                // arc distance (dp) between this icon and the finger along the ring
-                val distance = dockAngleBetween(fingerAngle, angle) * PI.toFloat() / 180f * ringRadius
-                val amount = if (onRing) engage else 0f
-                val influence = dockInfluence(distance, dockRange) * amount
-                val selected = index == focusedIndex
-                val scale by animateFloatAsState(
-                    if (selected) 1.15f else 1f,
-                    spring(Spring.DampingRatioMediumBouncy),
-                    label = "radial-item-scale"
+                RadialItem(
+                    index = index, item = item, itemCount = tabs.size, rotation = rotation, finger = finger, engage = engage,
+                    selected = index == focusedIndex, wheelCenter = wheelCenter, itemSize = itemSize,
+                    ringRadius = ringRadius, dockRange = dockRange, visibleSize = backdrop.visibleSize,
+                    onSelect = onSelect
                 )
-                val size = maxOf(scale, 1f + 0.6f * influence)
-                val shifted = (angle + dockShift(distance, dockRange, 7f) * amount) * PI.toFloat() / 180f
-                val radius = ringRadius + 0.5f * itemSize * 0.6f * influence       // grow outward, like rising from the Dock
-                val offset = Offset(cos(shifted) * radius, sin(shifted) * radius)
-                if (!radialItemVisible(RadialOffset(offset.x, offset.y), wheelCenter, backdrop.visibleSize)) return@forEachIndexed   // clipped by the corner box
-                if (influence > 0.7f) Box(                                   // name bubble
-                    Modifier.offset(
-                        x = (wheelCenter + offset.x - 60f).dp,
-                        y = (wheelCenter + offset.y - itemSize * size / 2f - 34f).dp
-                    ).requiredWidth(120.dp).zIndex(10f).graphicsLayer { alpha = engage },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(tr(item.title), Modifier.background(look.solid, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-                            style = MaterialTheme.typography.labelMedium, color = look.text, maxLines = 1)
-                        Canvas(Modifier.size(12.dp, 6.dp)) {
-                            drawPath(Path().apply { moveTo(0f, 0f); lineTo(this@Canvas.size.width, 0f); lineTo(this@Canvas.size.width / 2f, this@Canvas.size.height); close() }, look.solid)
-                        }
-                    }
-                }
-                Box(
-                    Modifier.zIndex(size).offset(
-                        x = (wheelCenter + offset.x - itemSize / 2f).dp,
-                        y = (wheelCenter + offset.y - itemSize / 2f).dp
-                    )
-                        .size(itemSize.dp).graphicsLayer { scaleX = size; scaleY = size }
-                        .clip(CircleShape)
-                        .background(if (selected) look.accent.copy(alpha = 0.2f) else look.glassLo)
-                        .clickable(role = Role.Button) {
-                            spinJob?.cancel()
-                            rotation = -index * step
-                            onTab(item)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
-                }
             }
             Glass(
                 Modifier.offset(
                     x = (wheelCenter - hubSize / 2f).dp,
                     y = (wheelCenter - hubSize / 2f).dp
                 ).size(hubSize.dp),
-                radius = (hubSize / 2f).dp
+                radius = (hubSize / 2f).dp,
+                solid = true
             ) {
-                Column(
-                    Modifier.fillMaxSize().padding(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(focused.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
-                    Text(
-                        tr(focused.title),
-                        style = MaterialTheme.typography.labelSmall,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Crossfade(focused, Modifier.fillMaxSize(), tween(160, easing = FastOutSlowInEasing), label = "hub") { item ->
+                    Column(
+                        Modifier.fillMaxSize().padding(4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(item.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
+                        Text(
+                            tr(item.title),
+                            style = MaterialTheme.typography.labelSmall,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+private data class RadialItemLayout(val size: Float, val influence: Float, val dx: Float, val dy: Float)
+private data class RadialItemFlags(val visible: Boolean, val showBubble: Boolean)
+
+private fun radialItemLayout(
+    index: Int, itemCount: Int, rotation: Float, finger: Offset, engage: Float,
+    wheelCenter: Float, itemSize: Float, ringRadius: Float, dockRange: Float, scale: Float
+): RadialItemLayout {
+    val angle = radialItemAngle(index, itemCount, rotation)
+    val fingerAngle = atan2(finger.y - wheelCenter, finger.x - wheelCenter) * 180f / PI.toFloat()
+    // no magnification while the finger rests on the hub
+    val onRing = hypot(finger.x - wheelCenter, finger.y - wheelCenter) > RadialWheel.HubSize / 2f
+    val distance = dockAngleBetween(fingerAngle, angle) * PI.toFloat() / 180f * ringRadius
+    val amount = if (onRing) engage else 0f
+    val influence = dockInfluence(distance, dockRange) * amount
+    val size = maxOf(scale, 1f + 0.6f * influence)
+    val shifted = (angle + dockShift(distance, dockRange, 7f) * amount) * PI.toFloat() / 180f
+    val radius = ringRadius + 0.5f * itemSize * 0.6f * influence
+    return RadialItemLayout(size, influence, cos(shifted) * radius, sin(shifted) * radius)
+}
+
+@Composable
+private fun RadialItem(
+    index: Int, item: Tab, itemCount: Int, rotation: State<Float>, finger: State<Offset>, engage: State<Float>,
+    selected: Boolean, wheelCenter: Float, itemSize: Float, ringRadius: Float, dockRange: Float,
+    visibleSize: Float, onSelect: (Int, Tab) -> Unit
+) {
+    val look = LocalLook.current
+    val scale = animateFloatAsState(if (selected) 1.15f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "radial-item-scale")
+    val flags by remember(index, itemCount) {
+        derivedStateOf {
+            val l = radialItemLayout(index, itemCount, rotation.value, finger.value, engage.value,
+                wheelCenter, itemSize, ringRadius, dockRange, 1f)
+            RadialItemFlags(
+                visible = radialItemVisible(RadialOffset(l.dx, l.dy), wheelCenter, visibleSize),
+                showBubble = l.influence > 0.7f
+            )
+        }
+    }
+    if (!flags.visible) return
+    if (flags.showBubble) {
+        // Name bubble; position is translated in the layer so finger movement never recomposes this subtree.
+        Box(
+            Modifier.requiredWidth(120.dp).zIndex(10f).graphicsLayer {
+                val l = radialItemLayout(index, itemCount, rotation.value, finger.value, engage.value,
+                    wheelCenter, itemSize, ringRadius, dockRange, scale.value)
+                translationX = (wheelCenter + l.dx - 60f).dp.toPx()
+                translationY = (wheelCenter + l.dy - itemSize * l.size / 2f - 34f).dp.toPx()
+                alpha = engage.value
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(tr(item.title), Modifier.background(look.solid, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium, color = look.text, maxLines = 1)
+                Canvas(Modifier.size(12.dp, 6.dp)) {
+                    drawPath(Path().apply { moveTo(0f, 0f); lineTo(this@Canvas.size.width, 0f); lineTo(this@Canvas.size.width / 2f, this@Canvas.size.height); close() }, look.solid)
+                }
+            }
+        }
+    }
+    Glass(
+        Modifier.zIndex(if (selected) 2f else 1f)
+            .size(itemSize.dp)
+            .graphicsLayer {
+                val l = radialItemLayout(index, itemCount, rotation.value, finger.value, engage.value,
+                    wheelCenter, itemSize, ringRadius, dockRange, scale.value)
+                translationX = (wheelCenter + l.dx - itemSize / 2f).dp.toPx()
+                translationY = (wheelCenter + l.dy - itemSize / 2f).dp.toPx()
+                scaleX = l.size
+                scaleY = l.size
+            },
+        radius = (itemSize / 2f).dp,
+        onClick = { onSelect(index, item) }
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(item.icon, contentDescription = tr(item.title), tint = if (selected) look.accent else look.text.copy(alpha = 0.7f))
         }
     }
 }
@@ -441,9 +494,9 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
 @Composable
 private fun NavItem(t: Tab, selected: Boolean, rail: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val look = LocalLook.current
-    val c by animateColorAsState(if (selected) look.accent else look.text.copy(alpha = 0.6f), tween(250), label = "c")
-    val bg by animateColorAsState(if (selected) look.accent.copy(alpha = 0.18f) else look.accent.copy(alpha = 0f), tween(250), label = "bg")
-    val sc by animateFloatAsState(if (selected) 1.15f else 1f, spring(Spring.DampingRatioMediumBouncy), label = "sc")
+    val c by animateColorAsState(if (selected) look.accent else look.text.copy(alpha = 0.6f), tween(200, easing = FastOutSlowInEasing), label = "c")
+    val bg by animateColorAsState(if (selected) look.accent.copy(alpha = 0.18f) else look.accent.copy(alpha = 0f), tween(200, easing = FastOutSlowInEasing), label = "bg")
+    val sc by animateFloatAsState(if (selected) 1.15f else 1f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium), label = "sc")
     val m = modifier.clip(RoundedCornerShape(24.dp)).background(bg).clickable(onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp)
     if (rail) Column(m, horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(t.icon, t.title, Modifier.graphicsLayer { scaleX = sc; scaleY = sc }, tint = c)

@@ -17,6 +17,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -94,7 +96,10 @@ private fun HoldToStop(modifier: Modifier, onStop: () -> Unit) {
             job.cancel(); scope.launch { progress.snapTo(0f) }
         })
     }, contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.value).background(Color(0xFF7A1F1F)).align(Alignment.CenterStart))
+        Box(Modifier.fillMaxHeight().fillMaxWidth().graphicsLayer {
+            scaleX = progress.value
+            transformOrigin = TransformOrigin(0f, 0.5f)
+        }.background(Color(0xFF7A1F1F)).align(Alignment.CenterStart))
         Text(tr("Hold to stop"), color = BarText)
     }
 }
