@@ -57,5 +57,10 @@ private val TR_DICT = mapOf(
     "Delete note" to "Notu sil", "Delete note?" to "Not silinsin mi?", "This note will be deleted permanently." to "Bu not kalıcı olarak silinecek.",
     "Questions" to "Sorular", "Solved questions" to "Çözülen sorular", "No questions solved on this day" to "Bu gün çözülen soru yok",
     "Questions solved" to "Çözülen soru", "Save" to "Kaydet",
-    "Tap a lesson to log solved questions" to "Çözülen soruları girmek için bir derse dokun"
+    "Tap a lesson to log solved questions" to "Çözülen soruları girmek için bir derse dokun",
+    "Add photo" to "Fotoğraf ekle", "Replace photo" to "Fotoğrafı değiştir", "Remove photo" to "Fotoğrafı kaldır",
+    "Take photo" to "Fotoğraf çek", "Choose from gallery" to "Galeriden seç", "Skip for now" to "Şimdilik atla",
+    "Preparing photo…" to "Fotoğraf hazırlanıyor…",
+    "Couldn't load that photo. Try another." to "Fotoğraf yüklenemedi. Başka bir fotoğraf dene.",
+    "Question photo" to "Soru fotoğrafı", "Close" to "Kapat", "Remove from logged" to "Kayıtlılardan çıkar"
 )

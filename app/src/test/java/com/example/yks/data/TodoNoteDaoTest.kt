@@ -65,7 +65,7 @@ class TodoNoteDaoTest {
         oldDb.close()
 
         val db = Room.databaseBuilder(context, AppDb::class.java, name)
-            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
             .allowMainThreadQueries()
             .build()
         try {

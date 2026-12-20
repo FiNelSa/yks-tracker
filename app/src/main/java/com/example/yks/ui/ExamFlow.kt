@@ -11,10 +11,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,7 @@ enum class InputMode(val label: String) { SWIPE("Swipe"), BUTTONS("Buttons"), OP
 class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     val answers = mutableStateListOf<Outcome?>().apply { repeat(n) { add(null) } }   // index = slot, null = not answered yet
     val reviews = mutableStateMapOf<Int, Review>()
+    val photos = mutableStateMapOf<Int, String>()    // slot index -> app-private photo path (only for answers being logged)
     var ri by mutableStateOf(0)
     var confirmed by mutableStateOf(false)            // optic form: "Continue to review" pressed
     var name by mutableStateOf("")                   // exam name typed on the final screen
@@ -43,7 +46,7 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     var persist: (InputMode) -> Unit = {}
     fun changeMode(m: InputMode) { mode = m; persist(m) }
     fun reset() {
-        for (i in answers.indices) answers[i] = null; reviews.clear(); ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
+        for (i in answers.indices) answers[i] = null; reviews.clear(); photos.clear(); ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
     }
 }
 
@@ -67,6 +70,35 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<P
     val swipe = st.mode == InputMode.SWIPE
     val complete = next == -1 && (!optic || st.confirmed)
     val toReview = remember(complete) { if (complete) slots.indices.filter { a[it] != Outcome.CORRECT } else emptyList() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var photoSlot by rememberSaveable { mutableIntStateOf(-1) }
+    var photoError by remember { mutableStateOf(false) }
+    val attach = rememberQuestionPhotoAttach(
+        onPhoto = { path ->
+            val target = photoSlot.takeIf { it >= 0 }
+            if (target != null) {
+                val old = st.photos.put(target, path)
+                if (old != null && old != path) scope.launch { QuestionPhotos.delete(context, old) }
+            } else {
+                scope.launch { QuestionPhotos.delete(context, path) }
+            }
+            photoSlot = -1
+            photoError = false
+        },
+        onError = { photoError = true }
+    )
+    // Logging happens immediately; the photo prompt opens afterwards so skipping never blocks review.
+    fun logQuestion(i: Int) {
+        st.reviews[i] = Review.LOGGED
+        st.ri++
+        photoError = false
+        photoSlot = i
+    }
+    fun skipQuestion(i: Int) {
+        st.reviews[i] = Review.SKIPPED
+        st.ri++
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -102,14 +134,14 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<P
                 val title = "${s.sectionName} #${s.number} (${tr(a[i]!!.name.lowercase())})"
                 if (swipe) {
                     SwipeCard(st.ri, setOf(Dir.LEFT, Dir.RIGHT), { d ->
-                        st.reviews[i] = if (d == Dir.RIGHT) Review.LOGGED else Review.SKIPPED; st.ri++
+                        if (d == Dir.RIGHT) logQuestion(i) else skipQuestion(i)
                     }) { QCard(title, tr("→ log   ← skip for later")) }
                 } else {
                     QCard(title, tr("Log it now or skip for later"))
                     Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        Button({ st.reviews[i] = Review.LOGGED; st.ri++ }, Modifier.weight(1f)) { Text(tr("Log")) }
-                        OutlinedButton({ st.reviews[i] = Review.SKIPPED; st.ri++ }, Modifier.weight(1f)) { Text(tr("Skip")) }
+                        Button({ logQuestion(i) }, Modifier.weight(1f)) { Text(tr("Log")) }
+                        OutlinedButton({ skipQuestion(i) }, Modifier.weight(1f)) { Text(tr("Skip")) }
                     }
                 }
             }
@@ -129,10 +161,25 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<P
                     label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
                 Spacer(Modifier.height(12.dp))
                 Button({ onDone(st.name.trim(), st.examType, slots.indices.map { slots[it] to QuestionResult(examId = 0, sectionId = slots[it].sectionId,
-                    number = slots[it].number, outcome = a[it]!!, review = st.reviews[it] ?: Review.NONE) }) },
+                    number = slots[it].number, outcome = a[it]!!, review = st.reviews[it] ?: Review.NONE,
+                    photoPath = if (st.reviews[it] == Review.LOGGED) st.photos[it] else null) }) },
                     enabled = st.name.isNotBlank()) { Text(tr("Save exam")) }
             }
         }
+    }
+
+    val target = photoSlot.takeIf { it in slots.indices }
+    if (target != null) {
+        val s = slots[target]
+        QuestionPhotoDialog(
+            title = "${tr("Add photo")} · ${s.sectionName} #${s.number}",
+            busy = attach.busy,
+            error = if (photoError) tr("Couldn't load that photo. Try another.") else null,
+            onCamera = { photoError = false; attach.takePhoto() },
+            onGallery = { photoError = false; attach.pickFromGallery() },
+            primaryDismissLabel = "Skip for now",
+            onPrimaryDismiss = { photoSlot = -1; photoError = false }
+        )
     }
 }
 

@@ -20,7 +20,8 @@ data class QuestionResult(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val examId: Long, val sectionId: String, val number: Int,
     val outcome: Outcome, val review: Review = Review.NONE,
-    val topicId: String? = null, val reason: String? = null
+    val topicId: String? = null, val reason: String? = null,
+    val photoPath: String? = null
 )
 
 /** To-do checklist state. topicId = "<sectionId>:<topic name>". Only checked topics are stored. */
@@ -40,7 +41,10 @@ data class QuestionResult(
 data class SolvedQuestion(val day: Long, val lesson: String, val count: Int)
 
 /** One logged question joined with its exam, for the Logged questions screen. */
-data class LoggedRow(val id: Long, val label: String, val date: Long, val sectionId: String, val number: Int, val outcome: Outcome)
+data class LoggedRow(
+    val id: Long, val label: String, val date: Long, val sectionId: String,
+    val number: Int, val outcome: Outcome, val photoPath: String? = null
+)
 
 /** Aggregated result counts for one exam and section. */
 data class ExamSectionStatRow(
@@ -71,9 +75,11 @@ data class ExamSectionStatRow(
     @Query("SELECT COUNT(*) FROM QuestionResult WHERE review = 'LOGGED'")
     suspend fun loggedCount(): Int
     @Query("SELECT type FROM Exam WHERE id = :id") suspend fun examType(id: Long): String?
-    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
+    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome, q.photoPath AS photoPath FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
     suspend fun logged(): List<LoggedRow>
-    @Query("UPDATE QuestionResult SET review = 'NONE' WHERE id = :id") suspend fun unlog(id: Long)
+    @Query("UPDATE QuestionResult SET review = 'NONE', photoPath = NULL WHERE id = :id") suspend fun unlog(id: Long)
+    @Query("UPDATE QuestionResult SET photoPath = :path WHERE id = :id") suspend fun setQuestionPhoto(id: Long, path: String?)
+    @Query("SELECT photoPath FROM QuestionResult WHERE examId = :id AND photoPath IS NOT NULL") suspend fun photoPathsForExam(id: Long): List<String>
     @Query("DELETE FROM QuestionResult WHERE examId=:id") suspend fun deleteResults(id: Long)
     @Query("DELETE FROM Exam WHERE id=:id") suspend fun deleteExam(id: Long)
     @Query("SELECT topicId FROM TopicProgress WHERE done = 1") suspend fun doneTopics(): List<String>
@@ -90,7 +96,7 @@ data class ExamSectionStatRow(
 }
 
 @TypeConverters(Conv::class)
-@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class, SolvedQuestion::class], version = 6, exportSchema = true)
+@Database(entities = [Exam::class, QuestionResult::class, TopicProgress::class, StudySession::class, TodoNote::class, SolvedQuestion::class], version = 7, exportSchema = true)
 abstract class AppDb : RoomDatabase() { abstract fun dao(): ExamDao }
 
 /** Keeps your saved exams when the topics table is added. */
@@ -117,6 +123,11 @@ val MIGRATION_4_5 = object : Migration(4, 5) {
 val MIGRATION_5_6 = object : Migration(5, 6) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("CREATE TABLE IF NOT EXISTS `SolvedQuestion` (`day` INTEGER NOT NULL, `lesson` TEXT NOT NULL, `count` INTEGER NOT NULL, PRIMARY KEY(`day`, `lesson`))")
+    }
+}
+val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `QuestionResult` ADD COLUMN `photoPath` TEXT")
     }
 }
 class Conv {

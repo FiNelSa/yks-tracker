@@ -18,7 +18,7 @@ import com.example.yks.data.UpdateCheckResult
 fun SettingsScreen(
     mode: InputMode, onMode: (InputMode) -> Unit, hue: Float, onHue: (Float) -> Unit, dark: Boolean, onDark: (Boolean) -> Unit,
     lang: Lang, onLang: (Lang) -> Unit, cur: String, onCur: (String) -> Unit, clock24: Boolean, onClock24: (Boolean) -> Unit,
-    updateCheck: UpdateCheckResult?, onCheckUpdates: () -> Unit, onOpenRelease: (String) -> Unit
+    updateCheck: UpdateCheckResult?, onCheckUpdates: () -> Unit, onInstallUpdate: (String) -> Unit
 ) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
@@ -72,7 +72,7 @@ fun SettingsScreen(
                 UpdateCheckResult.UpToDate -> Text(tr("You're up to date."), Modifier.padding(top = 8.dp))
                 is UpdateCheckResult.UpdateAvailable -> {
                     Text("${tr("Update available")}: ${state.version}", Modifier.padding(top = 8.dp))
-                    TextButton(onClick = { onOpenRelease(state.url) }) {
+                    TextButton(onClick = { onInstallUpdate(state.apkUrl) }) {
                         Text(tr("Download update"))
                     }
                 }

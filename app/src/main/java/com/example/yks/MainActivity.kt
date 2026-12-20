@@ -1,7 +1,5 @@
 package com.example.yks
 import android.annotation.SuppressLint
-import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.SoundEffectConstants
@@ -37,7 +35,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -87,7 +84,6 @@ class MainActivity : ComponentActivity() {
 /** Thin UI shell: all state lives in [AppViewModel]. */
 @Composable
 private fun App(vm: AppViewModel) {
-    val context = LocalContext.current
     val studyMap = remember(vm.sessions) { studySecondsByDay(vm.sessions) }
     val lessonMap = remember(vm.sessions) { studySecondsByDayLesson(vm.sessions) }
     val examDays = remember(vm.exams) { examsByDay(vm.exams) }
@@ -106,7 +102,8 @@ private fun App(vm: AppViewModel) {
                 Tab.STATS -> {
                     val ex = vm.exams.firstOrNull { it.date == s.examDate }
                     if (s.logged && !vm.loggedLoaded) ListSkeleton()
-                    else if (s.logged) LoggedScreen(vm.loggedRows, { vm.names[it] ?: it }) { r -> vm.unlog(r) }
+                    else if (s.logged) LoggedScreen(vm.loggedRows, { vm.names[it] ?: it }, { r -> vm.unlog(r) },
+                        { r, path -> vm.setLoggedPhoto(r, path) })
                     else if (!vm.statsLoaded) StatsSkeleton()
                     else if (ex != null) ExamDetailScreen(ex) { vm.toDelete = it }
                     else StatsScreen(vm.exams, { vm.openExam(it) }) { vm.toDelete = it }
@@ -125,7 +122,7 @@ private fun App(vm: AppViewModel) {
                     vm.cur, { vm.updateCur(it) },
                     vm.clock24, { vm.updateClock24(it) },
                     vm.updateCheck, { vm.checkForUpdates() },
-                    { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) })
+                    { vm.installUpdate(it) })
             }
         }
         if (vm.studyActive) StudyScreen(vm.studyStart > 0, vm.studyStart, vm.studyBase, vm::pauseStudy, vm::resumeStudy, vm::stopStudy)   // covers the whole app

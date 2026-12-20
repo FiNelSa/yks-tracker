@@ -7,14 +7,14 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-internal data class LatestRelease(val tag: String, val url: String)
+internal data class LatestRelease(val tag: String, val apkUrl: String)
 
 sealed class UpdateCheckResult {
     object Checking : UpdateCheckResult()
     object UpToDate : UpdateCheckResult()
     object InvalidVersion : UpdateCheckResult()
     object Failed : UpdateCheckResult()
-    data class UpdateAvailable(val version: String, val url: String) : UpdateCheckResult()
+    data class UpdateAvailable(val version: String, val apkUrl: String) : UpdateCheckResult()
 }
 
 internal fun evaluateUpdate(currentVersion: String, latestRelease: LatestRelease): UpdateCheckResult {
@@ -28,7 +28,7 @@ internal fun evaluateUpdate(currentVersion: String, latestRelease: LatestRelease
         if (latestPart > currentPart) {
             return UpdateCheckResult.UpdateAvailable(
                 version = latestRelease.tag.removePrefix("v").removePrefix("V"),
-                url = latestRelease.url
+                apkUrl = latestRelease.apkUrl
             )
         }
         if (latestPart < currentPart) return UpdateCheckResult.UpToDate
@@ -54,11 +54,19 @@ internal suspend fun fetchLatestRelease(): LatestRelease = withContext(Dispatche
             JSONObject(it.readText())
         }
         val tag = release.optString("tag_name")
-        val url = release.optString("html_url")
-        if (tag.isBlank() || url.isBlank()) {
-            throw IOException("GitHub latest release response is missing tag_name or html_url")
+        val apkUrl = release.optJSONArray("assets")?.let { assets ->
+            (0 until assets.length()).mapNotNull { index ->
+                assets.optJSONObject(index)?.let { asset ->
+                    val name = asset.optString("name")
+                    val url = asset.optString("browser_download_url")
+                    if (name.endsWith(".apk", ignoreCase = true) && url.isNotBlank()) url else null
+                }
+            }.firstOrNull()
+        } ?: ""
+        if (tag.isBlank() || apkUrl.isBlank()) {
+            throw IOException("GitHub latest release response is missing tag_name or an APK asset")
         }
-        LatestRelease(tag, url)
+        LatestRelease(tag, apkUrl)
     } finally {
         connection.disconnect()
     }
