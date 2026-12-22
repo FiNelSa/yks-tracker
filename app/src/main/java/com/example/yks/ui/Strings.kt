@@ -62,5 +62,22 @@ private val TR_DICT = mapOf(
     "Take photo" to "Fotoğraf çek", "Choose from gallery" to "Galeriden seç", "Skip for now" to "Şimdilik atla",
     "Preparing photo…" to "Fotoğraf hazırlanıyor…",
     "Couldn't load that photo. Try another." to "Fotoğraf yüklenemedi. Başka bir fotoğraf dene.",
-    "Question photo" to "Soru fotoğrafı", "Close" to "Kapat", "Remove from logged" to "Kayıtlılardan çıkar"
+    "Question photo" to "Soru fotoğrafı", "Close" to "Kapat", "Remove from logged" to "Kayıtlılardan çıkar",
+    "Knowledge gap" to "Bilgi eksiği", "Careless error" to "Dikkat hatası",
+    "Time pressure" to "Süre yetersizliği", "Misread question" to "Soruyu yanlış okuma",
+    "Tag mistake" to "Hatayı etiketle", "Reason" to "Neden", "Topic" to "Konu",
+    "Mistake breakdown" to "Hata dağılımı", "Weakest topics" to "En zayıf konular",
+    "YKS countdown" to "YKS geri sayım", "days left" to "gün kaldı",
+    "Streak" to "Seri", "days" to "gün",
+    "Today's study" to "Bugünkü çalışma", "Today's questions" to "Bugünkü soru",
+    "Goals & countdown" to "Hedefler ve geri sayım",
+    "Daily question goal" to "Günlük soru hedefi", "Daily study goal" to "Günlük çalışma hedefi",
+    "YKS date" to "YKS tarihi",
+    "Backup & restore" to "Yedekleme ve geri yükleme",
+    "Export backup" to "Yedeği dışa aktar", "Import backup" to "Yedeği içe aktar",
+    "Backup saved." to "Yedek kaydedildi.", "Backup restored." to "Yedek geri yüklendi.",
+    "Couldn't save backup." to "Yedek kaydedilemedi.", "Couldn't read backup file." to "Yedek dosyası okunamadı.",
+    "Downloading update..." to "Güncelleme indiriliyor...",
+    "Install downloaded update" to "İndirilen güncellemeyi yükle",
+    "Update failed" to "Güncelleme başarısız"
 )

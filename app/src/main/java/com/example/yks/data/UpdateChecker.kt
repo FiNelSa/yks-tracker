@@ -13,7 +13,8 @@ sealed class UpdateCheckResult {
     object Checking : UpdateCheckResult()
     object UpToDate : UpdateCheckResult()
     object InvalidVersion : UpdateCheckResult()
-    object Failed : UpdateCheckResult()
+    data class Failed(val message: String? = null) : UpdateCheckResult()
+    data class Downloading(val percent: Int? = null) : UpdateCheckResult()
     data class UpdateAvailable(val version: String, val apkUrl: String) : UpdateCheckResult()
 }
 

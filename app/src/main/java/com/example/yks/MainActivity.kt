@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.yks.data.daysUntilYks
+import com.example.yks.data.studyStreakDays
 import com.example.yks.ui.*
 import java.time.LocalDate
 import kotlin.math.PI
@@ -88,8 +90,13 @@ private fun App(vm: AppViewModel) {
     val lessonMap = remember(vm.sessions) { studySecondsByDayLesson(vm.sessions) }
     val examDays = remember(vm.exams) { examsByDay(vm.exams) }
     val solvedDays = remember(vm.solved) { solvedPerDay(vm.solved) }
+    val topicNames = remember(vm.topicSections) {
+        vm.topicSections.flatMap { s -> s.topics.map { it.id to it.name } }.toMap()
+    }
+    val today = LocalDate.now()
+    val streakDays = remember(vm.sessions, vm.solved, today) { studyStreakDays(vm.sessions, vm.solved, today) }
+    val daysToYks = remember(vm.yksDateEpochDay, today) { daysUntilYks(LocalDate.ofEpochDay(vm.yksDateEpochDay), today) }
 
-    LaunchedEffect(vm.tab, vm.reload, vm.showLogged, vm.lang) { vm.load() }
     BackHandler(enabled = vm.tab != Tab.STATS || vm.openDate != null || vm.showLogged) { vm.back() }
 
     AppTheme(vm.hue, vm.dark, vm.lang) {
@@ -102,27 +109,56 @@ private fun App(vm: AppViewModel) {
                 Tab.STATS -> {
                     val ex = vm.exams.firstOrNull { it.date == s.examDate }
                     if (s.logged && !vm.loggedLoaded) ListSkeleton()
-                    else if (s.logged) LoggedScreen(vm.loggedRows, { vm.names[it] ?: it }, { r -> vm.unlog(r) },
-                        { r, path -> vm.setLoggedPhoto(r, path) })
+                    else if (s.logged) LoggedScreen(
+                        vm.loggedRows,
+                        { vm.names[it] ?: it },
+                        vm.topicSections,
+                        { r -> vm.unlog(r) },
+                        { r, path -> vm.setLoggedPhoto(r, path) },
+                        { r, topicId, reason -> vm.setLoggedMeta(r, topicId, reason) }
+                    )
                     else if (!vm.statsLoaded) StatsSkeleton()
                     else if (ex != null) ExamDetailScreen(ex) { vm.toDelete = it }
-                    else StatsScreen(vm.exams, { vm.openExam(it) }) { vm.toDelete = it }
+                    else StatsScreen(
+                        exams = vm.exams,
+                        loggedRows = vm.loggedRows,
+                        topicNames = topicNames,
+                        streakDays = streakDays,
+                        daysToYks = daysToYks,
+                        todayStudySeconds = studyMap[today] ?: 0L,
+                        dailyStudyMinutesGoal = vm.dailyStudyMinutesGoal,
+                        todaySolved = solvedDays[today]?.values?.sum() ?: 0,
+                        dailyQuestionGoal = vm.dailyQuestionGoal,
+                        onOpen = { vm.openExam(it) },
+                        onDelete = { vm.toDelete = it }
+                    )
                 }
-                Tab.ADD -> ExamFlow(vm.slots, vm.exam) { name, type, rows -> vm.saveExam(name, type, rows) }
+                Tab.ADD -> ExamFlow(vm.slots, vm.exam, onExamType = { vm.changeExamType(it) }) { name, type, rows -> vm.saveExam(name, type, rows) }
                 Tab.NET -> NetScreen()
                 Tab.TOPICS -> if (!vm.topicsLoaded) ListSkeleton() else TopicsScreen(vm.topicSections, vm.done, s.topicId, { vm.openTopic(it) }) { key, v -> vm.setTopic(key, v) }
                 Tab.QUESTIONS -> QuestionsScreen(vm.solved) { day, lesson, count -> vm.saveSolved(day, lesson, count) }
                 Tab.TODO -> if (!vm.todoLoaded) ListSkeleton() else TodoScreen(vm.todoNotes, vm::saveNote, vm::toggleNote, vm::deleteNote)
-                Tab.CLOCK -> ClockScreen(vm.clock24, studyMap[LocalDate.now()] ?: 0L) { vm.pickLesson = true }
+                Tab.CLOCK -> ClockScreen(vm.clock24, studyMap[today] ?: 0L, daysToYks) { vm.pickLesson = true }
                 Tab.CALENDAR -> if (!vm.statsLoaded) ListSkeleton() else CalendarScreen(studyMap, lessonMap, examDays, solvedDays)
-                Tab.SETTINGS -> SettingsScreen(vm.exam.mode, { vm.changeMode(it) },
-                    vm.hue, { vm.updateHue(it) },
-                    vm.dark, { vm.updateDark(it) },
-                    vm.lang, { vm.updateLang(it) },
-                    vm.cur, { vm.updateCur(it) },
-                    vm.clock24, { vm.updateClock24(it) },
-                    vm.updateCheck, { vm.checkForUpdates() },
-                    { vm.installUpdate(it) })
+                Tab.SETTINGS -> SettingsScreen(
+                    mode = vm.exam.mode, onMode = { vm.changeMode(it) },
+                    hue = vm.hue, onHue = { vm.updateHue(it) },
+                    dark = vm.dark, onDark = { vm.updateDark(it) },
+                    lang = vm.lang, onLang = { vm.updateLang(it) },
+                    cur = vm.cur, onCur = { vm.updateCur(it) },
+                    clock24 = vm.clock24, onClock24 = { vm.updateClock24(it) },
+                    dailyQuestionGoal = vm.dailyQuestionGoal, onDailyQuestionGoal = { vm.updateDailyQuestionGoal(it) },
+                    dailyStudyMinutesGoal = vm.dailyStudyMinutesGoal, onDailyStudyMinutesGoal = { vm.updateDailyStudyMinutesGoal(it) },
+                    yksDateEpochDay = vm.yksDateEpochDay, onYksDateChange = { vm.updateYksDate(it) },
+                    backupStatus = vm.backupStatus,
+                    onExportBackup = { vm.exportBackup(it) },
+                    onImportBackup = { vm.importBackup(it) },
+                    updateCheck = vm.updateCheck,
+                    pendingApkReady = vm.pendingApkReady,
+                    onCheckUpdates = { vm.checkForUpdates() },
+                    onInstallUpdate = { vm.installUpdate(it) },
+                    onResumePendingInstall = { vm.resumePendingInstall() }
+                )
             }
         }
         if (vm.studyActive) StudyScreen(vm.studyStart > 0, vm.studyStart, vm.studyBase, vm::pauseStudy, vm::resumeStudy, vm::stopStudy)   // covers the whole app

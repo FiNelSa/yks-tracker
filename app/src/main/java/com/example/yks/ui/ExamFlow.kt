@@ -38,22 +38,37 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     val answers = mutableStateListOf<Outcome?>().apply { repeat(n) { add(null) } }   // index = slot, null = not answered yet
     val reviews = mutableStateMapOf<Int, Review>()
     val photos = mutableStateMapOf<Int, String>()    // slot index -> app-private photo path (only for answers being logged)
+    val reasons = mutableStateMapOf<Int, String>()   // slot index -> mistake reason
+    val topicIds = mutableStateMapOf<Int, String>()  // slot index -> topic id
     var ri by mutableStateOf(0)
     var confirmed by mutableStateOf(false)            // optic form: "Continue to review" pressed
     var name by mutableStateOf("")                   // exam name typed on the final screen
-    var examType by mutableStateOf(ExamType.TYT)     // TYT / AYT Sayısal (stored on the exam; TYT question set for now)
+    var examType by mutableStateOf(ExamType.TYT)     // TYT / AYT Sayısal
     var mode by mutableStateOf(initialMode); internal set
     var persist: (InputMode) -> Unit = {}
     fun changeMode(m: InputMode) { mode = m; persist(m) }
+    fun resize(n: Int) {
+        if (answers.size == n) return
+        answers.clear()
+        repeat(n) { answers.add(null) }
+        reviews.clear()
+        photos.clear()
+        reasons.clear()
+        topicIds.clear()
+        ri = 0
+        confirmed = false
+    }
     fun reset() {
-        for (i in answers.indices) answers[i] = null; reviews.clear(); photos.clear(); ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
+        for (i in answers.indices) answers[i] = null
+        reviews.clear(); photos.clear(); reasons.clear(); topicIds.clear()
+        ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
     }
 }
 
-/** Optic-form pages: the four TYT booklets in answer-sheet order. */
+/** Optic-form pages: the four booklets in answer-sheet order (TYT and AYT Sayısal). */
 private val OPTIC_PAGES = listOf(
     "Turkish" to setOf("tr"), "Social" to setOf("hist", "geo", "phil", "rel"),
-    "Math" to setOf("math"), "Science" to setOf("phy", "chem", "bio"))
+    "Math" to setOf("math", "amath"), "Science" to setOf("phy", "chem", "bio", "aphy", "achem", "abio"))
 
 private data class OpticSection(val id: String, val name: String, val indices: List<Int>)
 private data class OpticPage(val title: String, val sections: List<OpticSection>, val indices: List<Int>)
@@ -63,7 +78,12 @@ private data class OpticPage(val title: String, val sections: List<OpticSection>
  * Swipe: up=correct, right=wrong, left=blank; right=log, left=skip. Step 2 uses buttons unless the mode is Swipe.
  */
 @Composable
-fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<Pair<Slot, QuestionResult>>) -> Unit) {
+fun ExamFlow(
+    slots: List<Slot>,
+    st: ExamState,
+    onExamType: (ExamType) -> Unit = { st.examType = it },
+    onDone: (String, ExamType, List<Pair<Slot, QuestionResult>>) -> Unit
+) {
     val a = st.answers
     val next = a.indexOfFirst { it == null }
     val optic = st.mode == InputMode.OPTIC
@@ -101,6 +121,12 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<P
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ExamType.values().forEach { t ->
+                FilterChip(st.examType == t, { onExamType(t) }, { Text(examTypeLabel(t)) })
+            }
+        }
+        Spacer(Modifier.height(6.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             InputMode.values().forEach { m -> FilterChip(st.mode == m, { st.changeMode(m) }, { Text(tr(m.label)) }) }
         }
@@ -151,17 +177,19 @@ fun ExamFlow(slots: List<Slot>, st: ExamState, onDone: (String, ExamType, List<P
                 Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
                 Spacer(Modifier.height(16.dp))
                 Text(tr("Exam type"), style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExamType.values().forEach { t ->
-                        FilterChip(st.examType == t, { st.examType = t }, { Text(examTypeLabel(t)) })
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExamType.values().forEach { t ->
+                            FilterChip(st.examType == t, { onExamType(t) }, { Text(examTypeLabel(t)) })
+                        }
                     }
-                }
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
                 Spacer(Modifier.height(12.dp))
                 Button({ onDone(st.name.trim(), st.examType, slots.indices.map { slots[it] to QuestionResult(examId = 0, sectionId = slots[it].sectionId,
                     number = slots[it].number, outcome = a[it]!!, review = st.reviews[it] ?: Review.NONE,
+                    topicId = if (st.reviews[it] == Review.LOGGED) st.topicIds[it] else null,
+                    reason = if (st.reviews[it] == Review.LOGGED) st.reasons[it] else null,
                     photoPath = if (st.reviews[it] == Review.LOGGED) st.photos[it] else null) }) },
                     enabled = st.name.isNotBlank()) { Text(tr("Save exam")) }
             }

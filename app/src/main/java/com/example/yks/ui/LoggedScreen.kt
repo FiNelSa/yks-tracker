@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,28 +25,39 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.yks.data.LoggedRow
+import com.example.yks.data.MISTAKE_REASONS
 import com.example.yks.data.QuestionPhotos
+import com.example.yks.data.Section
 import kotlinx.coroutines.launch
 import java.io.File
 
 /**
  * Every logged question with its exam, lesson and number. Tap the thumbnail to view it full-screen;
- * tap the add tile to attach a photo later. The trash icon removes it from this list (the exam's score is untouched).
+ * tap the add tile to attach a photo later. The edit icon tags a topic and mistake reason.
+ * The trash icon removes it from this list (the exam's score is untouched).
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LoggedScreen(
     rows: List<LoggedRow>,
     lessonName: (String) -> String,
+    sections: List<Section> = emptyList(),
     onDelete: (LoggedRow) -> Unit,
-    onPhotoChange: (LoggedRow, String?) -> Unit
+    onPhotoChange: (LoggedRow, String?) -> Unit,
+    onMetaChange: (LoggedRow, String?, String?) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var viewerId by rememberSaveable { mutableLongStateOf(-1L) }
     var dialogId by rememberSaveable { mutableLongStateOf(-1L) }
+    var editMetaId by rememberSaveable { mutableLongStateOf(-1L) }
     var photoError by remember { mutableStateOf(false) }
     val dialogRow = rows.firstOrNull { it.id == dialogId }
     val viewerRow = rows.firstOrNull { it.id == viewerId }
+    val editMetaRow = rows.firstOrNull { it.id == editMetaId }
+    val topicNames = remember(sections) {
+        sections.flatMap { s -> s.topics.map { it.id to it.name } }.toMap()
+    }
     val attach = rememberQuestionPhotoAttach(
         onPhoto = { path ->
             val target = rows.firstOrNull { it.id == dialogId }
@@ -73,12 +85,20 @@ fun LoggedScreen(
                             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("${r.label} · ${examDay(r.date)}", style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(tr(r.outcome.name.lowercase()), style = MaterialTheme.typography.bodySmall)
+                        val metaParts = listOfNotNull(
+                            tr(r.outcome.name.lowercase()),
+                            r.reason?.let { tr(it) },
+                            r.topicId?.let { topicNames[it] ?: it.substringAfter(':') }
+                        )
+                        Text(metaParts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
+                    IconButton({ editMetaId = r.id }) { Icon(Icons.Default.Edit, tr("Tag mistake")) }
                     IconButton({
                         onDelete(r)
                         if (viewerId == r.id) viewerId = -1L
                         if (dialogId == r.id) dialogId = -1L
+                        if (editMetaId == r.id) editMetaId = -1L
                     }) { Icon(Icons.Default.Delete, tr("Remove from logged")) }
                 }
             }
@@ -145,6 +165,56 @@ fun LoggedScreen(
                 photoError = false
             }) else null,
             onDismissRequest = { dialogId = -1L; photoError = false }
+        )
+    }
+
+    if (editMetaRow != null) {
+        val sectionTopics = remember(sections, editMetaRow.sectionId) {
+            sections.firstOrNull { it.id == editMetaRow.sectionId }?.topics.orEmpty()
+        }
+        var selectedReason by remember(editMetaRow.id) { mutableStateOf(editMetaRow.reason) }
+        var selectedTopic by remember(editMetaRow.id) { mutableStateOf(editMetaRow.topicId) }
+        AlertDialog(
+            onDismissRequest = { editMetaId = -1L },
+            containerColor = LocalLook.current.solid,
+            title = { Text("${tr("Tag mistake")} · ${lessonName(editMetaRow.sectionId)} #${editMetaRow.number}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("Reason"), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MISTAKE_REASONS.forEach { reason ->
+                            FilterChip(
+                                selected = selectedReason == reason,
+                                onClick = { selectedReason = if (selectedReason == reason) null else reason },
+                                label = { Text(tr(reason)) }
+                            )
+                        }
+                    }
+                    if (sectionTopics.isNotEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(tr("Topic"), style = MaterialTheme.typography.labelLarge)
+                        LazyColumn(Modifier.heightIn(max = 180.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            itemsIndexed(sectionTopics, key = { _, t -> t.id }) { _, topic ->
+                                FilterChip(
+                                    selected = selectedTopic == topic.id,
+                                    onClick = { selectedTopic = if (selectedTopic == topic.id) null else topic.id },
+                                    label = { Text(topic.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton({
+                    onMetaChange(editMetaRow, selectedTopic, selectedReason)
+                    editMetaId = -1L
+                }) { Text(tr("Save")) }
+            },
+            dismissButton = {
+                TextButton({ editMetaId = -1L }) { Text(tr("Cancel")) }
+            }
         )
     }
 }

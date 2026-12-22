@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.yks.data.LoggedRow
 import com.example.yks.data.lostNet
 import com.example.yks.data.net
 import java.text.SimpleDateFormat
@@ -37,24 +38,97 @@ fun examDay(ms: Long): String {
 }
 
 @Composable
-fun StatsScreen(exams: List<ExamStat>, onOpen: (ExamStat) -> Unit, onDelete: (ExamStat) -> Unit) {
+fun StatsScreen(
+    exams: List<ExamStat>,
+    loggedRows: List<LoggedRow> = emptyList(),
+    topicNames: Map<String, String> = emptyMap(),
+    streakDays: Int = 0,
+    daysToYks: Long = 0L,
+    todayStudySeconds: Long = 0L,
+    dailyStudyMinutesGoal: Int = 120,
+    todaySolved: Int = 0,
+    dailyQuestionGoal: Int = 100,
+    onOpen: (ExamStat) -> Unit,
+    onDelete: (ExamStat) -> Unit
+) {
     val weakest = remember(exams) {
         exams.asSequence().flatMap { it.sections }.groupBy { it.name }.map { (n, l) ->
             SectionStat(n, l.sumOf { it.total }, l.sumOf { it.correct }, l.sumOf { it.wrong }, l.sumOf { it.blank })
         }.sortedByDescending { it.lost }.take(5).toList()
     }
+    val topReasons = remember(loggedRows) {
+        loggedRows.mapNotNull { it.reason }.groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.take(4)
+    }
+    val topTopics = remember(loggedRows, topicNames) {
+        loggedRows.mapNotNull { r -> r.topicId?.let { topicNames[it] ?: it.substringAfter(':') } }
+            .groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.take(4)
+    }
 
     LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "overview-pulse", contentType = "overview-pulse") {
+            val studyMins = (todayStudySeconds / 60L).toInt()
+            Glass(Modifier.fillMaxWidth().appear(0)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                        Column {
+                            Text(tr("YKS countdown"), style = MaterialTheme.typography.labelLarge)
+                            Text("$daysToYks ${tr("days left")}", style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(tr("Streak"), style = MaterialTheme.typography.labelLarge)
+                            Text("$streakDays ${tr("days")}", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                    Text("${tr("Today's study")}: $studyMins / $dailyStudyMinutesGoal ${tr("min")}", style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(
+                        progress = { (studyMins.toFloat() / dailyStudyMinutesGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("${tr("Today's questions")}: $todaySolved / $dailyQuestionGoal", style = MaterialTheme.typography.bodySmall)
+                    LinearProgressIndicator(
+                        progress = { (todaySolved.toFloat() / dailyQuestionGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
         if (exams.isEmpty()) {
             item(key = "empty-state", contentType = "empty-state") { Text(tr("No exams yet. Open Add Exam and go through your first mock.")) }
             return@LazyColumn
         }
         item(key = "summary", contentType = "summary") {
-            Glass(Modifier.fillMaxWidth().appear(0)) { Column(Modifier.padding(16.dp)) {
+            Glass(Modifier.fillMaxWidth().appear(1)) { Column(Modifier.padding(16.dp)) {
                 Text(tr("Latest net"), style = MaterialTheme.typography.labelLarge)
                 CountUp(exams.first().netScore)
                 Text("${tr("Best")} ${f(exams.maxOf { it.netScore })} · ${tr("Average")} ${f(exams.map { it.netScore }.average())} · ${exams.size} ${tr("exams")}")
             } }
+        }
+        if (topReasons.isNotEmpty() || topTopics.isNotEmpty()) {
+            item(key = "mistake-insights", contentType = "mistake-insights") {
+                Glass(Modifier.fillMaxWidth().appear(1)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(tr("Mistake breakdown"), style = MaterialTheme.typography.titleMedium)
+                        topReasons.forEach { (reason, count) ->
+                            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                Text(tr(reason))
+                                Text("$count")
+                            }
+                        }
+                        if (topTopics.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(tr("Weakest topics"), style = MaterialTheme.typography.labelLarge)
+                            topTopics.forEach { (topic, count) ->
+                                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                                    Text(topic, modifier = Modifier.weight(1f))
+                                    Text("$count")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
         item(key = "weakest-heading", contentType = "heading") {
             Text(tr("Where you lose the most net"), style = MaterialTheme.typography.titleMedium)

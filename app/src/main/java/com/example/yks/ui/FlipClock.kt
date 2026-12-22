@@ -100,7 +100,7 @@ fun FlipCard(value: String, modifier: Modifier = Modifier, topLeft: String = "",
 
 /** Idle clock like the flip clock in your screenshot. Start studying opens the full-screen study timer. */
 @Composable
-fun ClockScreen(use24h: Boolean, todaySeconds: Long, onStart: () -> Unit) {
+fun ClockScreen(use24h: Boolean, todaySeconds: Long, daysToYks: Long = 0L, onStart: () -> Unit) {
     val locale = if (LocalLang.current == Lang.TR) Locale("tr") else Locale.ENGLISH
     val dateFormatter = remember(locale) { DateTimeFormatter.ofPattern("MMM d", locale) }
     val weekdayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE", locale) }
@@ -124,6 +124,9 @@ fun ClockScreen(use24h: Boolean, todaySeconds: Long, onStart: () -> Unit) {
             Button(onStart, Modifier.height(52.dp)) { Text(tr("Start studying")) }
             Spacer(Modifier.height(8.dp))
             Text("${tr("Today")}: ${durText(todaySeconds)}", style = MaterialTheme.typography.bodyMedium)
+            if (daysToYks > 0L) {
+                Text("${tr("YKS countdown")}: $daysToYks ${tr("days left")}", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }
