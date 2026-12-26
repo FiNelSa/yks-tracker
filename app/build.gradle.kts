@@ -11,9 +11,21 @@ android {
         applicationId = "com.example.yks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8"
+        versionCode = 9
+        versionName = "0.8.1"
     }
+    // The key's path and password come from ~/.gradle/gradle.properties, never from this repository.
+    // Without them the release build stays unsigned.
+    fun secret(name: String) = providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (secret("yksStorePassword") != null) create("release") {
+            storeFile = secret("yksKeystore")?.let { file(it) }
+            storePassword = secret("yksStorePassword")
+            keyAlias = secret("yksKeyAlias")
+            keyPassword = secret("yksKeyPassword") ?: secret("yksStorePassword")
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.findByName("release") } }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
