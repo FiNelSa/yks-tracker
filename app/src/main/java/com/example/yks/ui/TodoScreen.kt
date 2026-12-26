@@ -29,18 +29,24 @@ fun TodoScreen(
     BackHandler(enabled = draft != null) { draft = null }
 
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        if (draft == null) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppleSectionHeader(tr("Notes"), modifier = Modifier.weight(1f))
-                FilledTonalIconButton(onClick = {
-                    draft = NoteDraft(id = null, header = "", body = "", done = false, createdAt = System.currentTimeMillis())
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = tr("Add note"), tint = look.accent)
+    if (draft == null) {
+        LazyColumn(
+            Modifier.fillMaxSize().blurEdges().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = LocalTopRoom.current, bottom = bottomRoom())
+        ) {
+            item(key = "header", contentType = "heading") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    AppleSectionHeader(tr("Notes"), modifier = Modifier.weight(1f))
+                    FilledTonalIconButton(onClick = {
+                        draft = NoteDraft(id = null, header = "", body = "", done = false, createdAt = System.currentTimeMillis())
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = tr("Add note"), tint = look.accent)
+                    }
                 }
             }
-            if (notes.isEmpty()) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (notes.isEmpty()) item(key = "empty-state", contentType = "empty-state") {
+                Box(Modifier.fillMaxWidth().fillParentMaxHeight(0.6f), contentAlignment = Alignment.Center) {
                     AppleCard(Modifier.fillMaxWidth(0.85f)) {
                         Column(
                             Modifier.fillMaxWidth().padding(24.dp),
@@ -52,24 +58,19 @@ fun TodoScreen(
                         }
                     }
                 }
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 104.dp)
-                ) {
-                    items(notes, key = { it.id }) { note ->
-                        NoteCard(
-                            note = note,
-                            onEdit = { draft = NoteDraft(note.id, note.header, note.body, note.done, note.createdAt) },
-                            onToggle = { onToggle(note, it) },
-                            onDelete = { noteToDelete = note },
-                            modifier = Modifier.animateItem()
-                        )
-                    }
-                }
             }
-        } else {
+            items(notes, key = { it.id }) { note ->
+                NoteCard(
+                    note = note,
+                    onEdit = { draft = NoteDraft(note.id, note.header, note.body, note.done, note.createdAt) },
+                    onToggle = { onToggle(note, it) },
+                    onDelete = { noteToDelete = note },
+                    modifier = Modifier.animateItem()
+                )
+            }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current, bottom = 12.dp).navigationBarsPadding()) {
             val current = draft!!
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                 IconButton(onClick = { draft = null }) {

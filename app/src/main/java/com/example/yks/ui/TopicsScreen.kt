@@ -29,7 +29,7 @@ fun TopicsScreen(
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(top = LocalTopRoom.current, bottom = bottomRoom()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         if (open == null) {

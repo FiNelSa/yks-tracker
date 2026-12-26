@@ -37,7 +37,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -238,12 +240,34 @@ private fun Shell(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp                                                    // tablet / landscape
         CompositionLocalProvider(LocalWide provides wide) {
-            Row(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 12.dp)) {
-                if (wide) Glass(Modifier.padding(vertical = 8.dp).padding(end = 12.dp).fillMaxHeight(), radius = 32.dp) {   // side rail
+            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)).padding(horizontal = 12.dp)) {
+                if (wide) Glass(Modifier.systemBarsPadding().padding(vertical = 8.dp).padding(end = 12.dp).fillMaxHeight(), radius = 32.dp) {   // side rail
                     DockRail(tab, onTab)
                 }
-                Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Glass(Modifier.fillMaxWidth().padding(top = 8.dp), radius = 28.dp) {            // top island: active menu
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    val density = LocalDensity.current
+                    var islandHeight by remember { mutableStateOf(60.dp) }
+                    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    CompositionLocalProvider(LocalTopRoom provides statusBar + islandHeight + 12.dp) {
+                        AnimatedContent(screen, Modifier.widthIn(max = 900.dp).fillMaxSize(), transitionSpec = {   // menu content (centred, max 900dp on tablets)
+                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                                slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it / 28 } +
+                                scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)) togetherWith
+                                (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.992f))
+                        }, label = "screen") { s ->
+                            Box(when (s.tab) {
+                                Tab.ADD, Tab.CLOCK -> Modifier.padding(top = LocalTopRoom.current - 12.dp).navigationBarsPadding()   // fixed layouts
+                                Tab.TODO -> Modifier   // list and editor differ, so the screen decides
+                                else -> Modifier.blurEdges()
+                            }.fillMaxSize()) { content(s) }
+                        }
+                    }
+                    Glass(   // top island: active menu
+                        Modifier.fillMaxWidth().statusBarsPadding()
+                            .onSizeChanged { islandHeight = with(density) { it.height.toDp() } }.padding(top = 8.dp)
+                            .pointerInput(Unit) {},   // keeps taps on the title from reaching the content behind it
+                        radius = 28.dp
+                    ) {
                         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             AnimatedVisibility(canGoBack) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } }
                             if (!canGoBack) Spacer(Modifier.width(12.dp))
@@ -252,15 +276,7 @@ private fun Shell(
                             }
                         }
                     }
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {   // menu content (centred, max 900dp on tablets)
-                        AnimatedContent(screen, Modifier.widthIn(max = 900.dp).fillMaxSize(), transitionSpec = {
-                            (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                                slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it / 28 } +
-                                scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.985f)) togetherWith
-                                (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.992f))
-                        }, label = "screen") { content(it) }
-                    }
-                    AnimatedVisibility(barVisible,
+                    androidx.compose.animation.AnimatedVisibility(barVisible, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
                         enter = fadeIn(tween(200)) + slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it },
                         exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it }) {
                         Box(Modifier.padding(bottom = 8.dp, end = menuGap(12.dp)).widthIn(max = 900.dp)) { bar() }          // logged questions bar

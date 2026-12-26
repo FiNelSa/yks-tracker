@@ -77,7 +77,7 @@ fun SettingsScreen(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         // --- Appearance & Liquid Glass Studio ---
@@ -356,7 +356,7 @@ fun SettingsScreen(
                 }
             }
         }
-        Spacer(Modifier.height(92.dp))
+        Spacer(Modifier.height(bottomRoom()))
     }
 }
 

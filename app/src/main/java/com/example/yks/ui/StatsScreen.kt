@@ -102,7 +102,7 @@ fun StatsScreen(
     }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(top = LocalTopRoom.current, bottom = bottomRoom()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "overview-pulse", contentType = "overview-pulse") {
@@ -251,7 +251,7 @@ fun ExamDetailScreen(e: ExamStat, onEdit: (String, LocalDate) -> Unit, onDelete:
     if (editing) EditExamDialog(e, onEdit) { editing = false }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(top = LocalTopRoom.current, bottom = bottomRoom()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "summary", contentType = "summary") {

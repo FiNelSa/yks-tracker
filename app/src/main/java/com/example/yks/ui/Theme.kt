@@ -483,7 +483,7 @@ fun SkeletonBlock(modifier: Modifier, radius: Dp = 12.dp) = Box(modifier.clip(Ro
 /** Placeholder shaped like the Stats screen. */
 @Composable
 fun StatsSkeleton() {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SkeletonBlock(Modifier.fillMaxWidth().height(130.dp), 20.dp)
         SkeletonBlock(Modifier.fillMaxWidth(0.5f).height(16.dp), 8.dp)
         repeat(4) {
@@ -500,7 +500,7 @@ fun StatsSkeleton() {
 /** Placeholder for any list of cards (Topics, Logged questions). */
 @Composable
 fun ListSkeleton(count: Int = 7, rowHeight: Dp = 64.dp) {
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SkeletonBlock(Modifier.width(80.dp).height(16.dp), 8.dp)
         repeat(count) { SkeletonBlock(Modifier.fillMaxWidth().height(rowHeight), 20.dp) }
     }

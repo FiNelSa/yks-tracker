@@ -27,13 +27,13 @@ private fun value(key: String) = entries[key]?.toIntOrNull() ?: 0
 
 @Composable
 fun NetScreen() {
-    if (LocalWide.current) Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.weight(1.8f).verticalScroll(rememberScrollState())) { Subjects() }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Result() }
-    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (LocalWide.current) Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1.8f).verticalScroll(rememberScrollState()).padding(top = LocalTopRoom.current, bottom = bottomRoom())) { Subjects() }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = LocalTopRoom.current, bottom = bottomRoom())) { Result() }
+    } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Result()
         Subjects()
-        Spacer(Modifier.height(104.dp))   // room to scroll above the menu button
+        Spacer(Modifier.height(bottomRoom()))
     }
 }
 

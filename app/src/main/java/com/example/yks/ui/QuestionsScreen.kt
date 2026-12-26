@@ -42,7 +42,7 @@ fun QuestionsScreen(solved: List<SolvedQuestion>, onSet: (Long, String, Int) -> 
 
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        contentPadding = PaddingValues(top = LocalTopRoom.current, bottom = bottomRoom()),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item(key = "hint", contentType = "heading") {

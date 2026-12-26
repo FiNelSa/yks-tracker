@@ -95,22 +95,21 @@ fun CalendarScreen(study: Map<LocalDate, Long>, lessons: Map<LocalDate, Map<Stri
     var selected by remember { mutableStateOf(LocalDate.now()) }
     if (LocalWide.current) {
         Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp)) {
+            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState()).padding(top = LocalTopRoom.current, bottom = bottomRoom())) {
                 MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale)
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = LocalTopRoom.current, bottom = bottomRoom())) {
                 DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale)
             }
         }
     } else {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = LocalTopRoom.current),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Spacer(Modifier.height(4.dp))
             MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale)
             DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale)
-            Spacer(Modifier.height(104.dp))
+            Spacer(Modifier.height(bottomRoom()))
         }
     }
 }
