@@ -2,6 +2,12 @@ package com.example.yks.data
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 
 data class BackupPayload(
     val version: Int = BACKUP_VERSION,
@@ -11,12 +17,52 @@ data class BackupPayload(
     val topics: List<TopicProgress>,
     val sessions: List<StudySession>,
     val notes: List<TodoNote>,
-    val solved: List<SolvedQuestion>
+    val solved: List<SolvedQuestion>,
+    val settings: BackupSettings? = null
 )
 
-const val BACKUP_VERSION = 1
+/** Preferences worth carrying to a new phone. Null in version 1 backups. */
+data class BackupSettings(
+    val hue: Float, val bgHue: Float, val bgTint: Float, val glassOpacity: Float,
+    val dark: Boolean, val lang: String, val cur: String, val clock24: Boolean, val mode: String,
+    val dailyQuestionGoal: Int, val dailyStudyMinutesGoal: Int, val yksDateEpochDay: Long
+)
+
+const val BACKUP_VERSION = 2
+private const val DATA_ENTRY = "backup.json"
+private const val PHOTO_DIR = "photos/"
 
 object BackupManager {
+    /** A backup is a zip holding backup.json and every question photo under photos/. */
+    fun write(out: OutputStream, payload: BackupPayload, photos: List<File>) {
+        ZipOutputStream(out.buffered()).use { zip ->
+            zip.putNextEntry(ZipEntry(DATA_ENTRY))
+            zip.write(encode(payload).toByteArray())
+            photos.forEach { photo ->
+                zip.putNextEntry(ZipEntry(PHOTO_DIR + photo.name))
+                photo.inputStream().use { it.copyTo(zip) }
+            }
+        }
+    }
+
+    /** Reads a zip backup or a plain JSON one (app v0.7). [onPhoto] gets each photo's file name and content. */
+    fun read(input: InputStream, onPhoto: (String, InputStream) -> Unit = { _, _ -> }): BackupPayload {
+        val stream = input.buffered()
+        stream.mark(2)
+        val isZip = stream.read() == 'P'.code && stream.read() == 'K'.code
+        stream.reset()
+        if (!isZip) return decode(stream.readBytes().decodeToString())
+
+        var payload: BackupPayload? = null
+        val zip = ZipInputStream(stream)
+        while (true) {
+            val name = zip.nextEntry?.name ?: break
+            if (name == DATA_ENTRY) payload = decode(zip.readBytes().decodeToString())
+            else if (name.startsWith(PHOTO_DIR)) onPhoto(name.removePrefix(PHOTO_DIR), zip)
+        }
+        return requireNotNull(payload) { "Not a YKS Tracker backup" }
+    }
+
     fun encode(payload: BackupPayload): String = JSONObject().apply {
         put("version", payload.version)
         put("exportedAt", payload.exportedAt)
@@ -83,6 +129,22 @@ object BackupManager {
                 })
             }
         })
+        payload.settings?.let { s ->
+            put("settings", JSONObject().apply {
+                put("hue", s.hue.toDouble())
+                put("bgHue", s.bgHue.toDouble())
+                put("bgTint", s.bgTint.toDouble())
+                put("glassOpacity", s.glassOpacity.toDouble())
+                put("dark", s.dark)
+                put("lang", s.lang)
+                put("cur", s.cur)
+                put("clock24", s.clock24)
+                put("mode", s.mode)
+                put("dailyQuestionGoal", s.dailyQuestionGoal)
+                put("dailyStudyMinutesGoal", s.dailyStudyMinutesGoal)
+                put("yksDateEpochDay", s.yksDateEpochDay)
+            })
+        }
     }.toString()
 
     fun decode(json: String): BackupPayload {
@@ -141,6 +203,22 @@ object BackupManager {
                 count = o.getInt("count")
             )
         }
+        val settings = root.optJSONObject("settings")?.let { o ->
+            BackupSettings(
+                hue = o.getDouble("hue").toFloat(),
+                bgHue = o.getDouble("bgHue").toFloat(),
+                bgTint = o.getDouble("bgTint").toFloat(),
+                glassOpacity = o.getDouble("glassOpacity").toFloat(),
+                dark = o.getBoolean("dark"),
+                lang = o.getString("lang"),
+                cur = o.getString("cur"),
+                clock24 = o.getBoolean("clock24"),
+                mode = o.getString("mode"),
+                dailyQuestionGoal = o.getInt("dailyQuestionGoal"),
+                dailyStudyMinutesGoal = o.getInt("dailyStudyMinutesGoal"),
+                yksDateEpochDay = o.getLong("yksDateEpochDay")
+            )
+        }
         return BackupPayload(
             version = version,
             exportedAt = root.optLong("exportedAt", System.currentTimeMillis()),
@@ -149,7 +227,8 @@ object BackupManager {
             topics = topics,
             sessions = sessions,
             notes = notes,
-            solved = solved
+            solved = solved,
+            settings = settings
         )
     }
 

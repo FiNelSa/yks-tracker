@@ -176,13 +176,6 @@ fun ExamFlow(
                 Text("${tr("Net")}: ${"%.2f".format(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
                 Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
                 Spacer(Modifier.height(16.dp))
-                Text(tr("Exam type"), style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExamType.values().forEach { t ->
-                            FilterChip(st.examType == t, { onExamType(t) }, { Text(examTypeLabel(t)) })
-                        }
-                    }
-                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
                 Spacer(Modifier.height(12.dp))

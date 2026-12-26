@@ -9,7 +9,7 @@ val LocalLang = compositionLocalOf { Lang.EN }
 @Composable
 fun tr(s: String): String = if (LocalLang.current == Lang.TR) TR_DICT[s] ?: s else s
 
-private val TR_DICT = mapOf(
+internal val TR_PAIRS = listOf(
     "Net Calculator" to "Net Hesaplama",
     "questions" to "soru",
     "Estimated SAY score" to "Tahmini Sayısal puanı",
@@ -29,7 +29,7 @@ private val TR_DICT = mapOf(
     "Couldn't check for updates. Check your connection and try again." to "Güncellemeler kontrol edilemedi. Bağlantını kontrol edip tekrar dene.",
     "Swipe" to "Kaydır", "Buttons" to "Butonlar", "Optic form" to "Optik form",
     "No exams yet. Open Add Exam and go through your first mock." to "Henüz sınav yok. Sınav Ekle'yi açıp ilk denemeni gir.",
-    "Latest net" to "Son net", "Best" to "En iyi", "Average" to "Ortalama", "exams" to "sınav", "Exam type" to "Sınav türü",
+    "Latest net" to "Son net", "Best" to "En iyi", "Average" to "Ortalama", "exams" to "sınav",
     "Where you lose the most net" to "En çok net kaybettiğin yerler",
     "A wrong costs 1.25, a blank costs 1.0" to "Bir yanlış 1,25, bir boş 1,0 net götürür",
     "Exams" to "Sınavlar", "w" to "y", "b" to "b", "Net" to "Net", "correct" to "doğru", "wrong" to "yanlış", "blank" to "boş",
@@ -76,6 +76,11 @@ private val TR_DICT = mapOf(
     "Backup & restore" to "Yedekleme ve geri yükleme",
     "Export backup" to "Yedeği dışa aktar", "Import backup" to "Yedeği içe aktar",
     "Backup saved." to "Yedek kaydedildi.", "Backup restored." to "Yedek geri yüklendi.",
+    "Replace all data?" to "Tüm veriler değiştirilsin mi?", "Backup from" to "Yedek tarihi:",
+    "Everything in the app now will be replaced. This can't be undone." to "Uygulamadaki her şey bu yedekle değiştirilecek. Bu işlem geri alınamaz.",
+    "Replace" to "Değiştir", "Switch" to "Değiştir",
+    "Switch exam type?" to "Sınav türü değiştirilsin mi?",
+    "The answers you entered for this exam will be erased." to "Bu sınav için girdiğin cevaplar silinecek.",
     "Couldn't save backup." to "Yedek kaydedilemedi.", "Couldn't read backup file." to "Yedek dosyası okunamadı.",
     "Downloading update..." to "Güncelleme indiriliyor...",
     "Install downloaded update" to "İndirilen güncellemeyi yükle",
@@ -85,9 +90,10 @@ private val TR_DICT = mapOf(
     "Accent" to "Vurgu", "Presets" to "Hazır temalar",
     "Accent color" to "Vurgu rengi", "Ambient glow color" to "Arka plan ışıltısı",
     "Background tint" to "Arka plan tonu", "Glass opacity" to "Cam yoğunluğu",
-    "Clear" to "Şeffaf", "Regular" to "Normal", "Frosted" to "Buzlu",
+    "Transparent" to "Şeffaf", "Regular" to "Normal", "Frosted" to "Buzlu",
     "Reset colors" to "Renkleri sıfırla", "General" to "Genel",
     "Ocean" to "Okyanus", "Indigo" to "Çivit", "Iris" to "İris",
     "Rose" to "Gül", "Coral" to "Mercan", "Mint" to "Nane",
     "Teal" to "Turkuaz", "Slate" to "Kaya"
 )
+private val TR_DICT = TR_PAIRS.toMap()

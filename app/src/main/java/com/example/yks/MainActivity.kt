@@ -182,6 +182,20 @@ private fun App(vm: AppViewModel) {
                 confirmButton = { TextButton({ vm.deleteExam(e) }) { Text(tr("Delete")) } },
                 dismissButton = { TextButton({ vm.toDelete = null }) { Text(tr("Cancel")) } })
         }
+        if (vm.pendingExamType != null) {
+            AlertDialog(onDismissRequest = { vm.pendingExamType = null }, containerColor = LocalLook.current.solid,
+                title = { Text(tr("Switch exam type?")) },
+                text = { Text(tr("The answers you entered for this exam will be erased.")) },
+                confirmButton = { TextButton({ vm.confirmExamType() }) { Text(tr("Switch")) } },
+                dismissButton = { TextButton({ vm.pendingExamType = null }) { Text(tr("Cancel")) } })
+        }
+        vm.pendingImport?.payload?.let { b ->
+            AlertDialog(onDismissRequest = { vm.pendingImport = null }, containerColor = LocalLook.current.solid,
+                title = { Text(tr("Replace all data?")) },
+                text = { Text("${tr("Backup from")} ${examDay(b.exportedAt)} · ${b.exams.size} ${tr("exams")}\n\n${tr("Everything in the app now will be replaced. This can't be undone.")}") },
+                confirmButton = { TextButton({ vm.confirmImport() }) { Text(tr("Replace")) } },
+                dismissButton = { TextButton({ vm.pendingImport = null }) { Text(tr("Cancel")) } })
+        }
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.yks.data.ExamType
 import com.example.yks.data.LoggedRow
 import com.example.yks.data.lostNet
 import com.example.yks.data.net
@@ -23,12 +24,21 @@ data class SectionStat(val name: String, val total: Int, val correct: Int, val w
     val netScore get() = net(correct, wrong)
     val lost get() = lostNet(wrong, blank)
 }
-data class ExamStat(val id: Long, val label: String, val date: Long, val sections: List<SectionStat>) {
+data class ExamStat(val id: Long, val label: String, val date: Long, val sections: List<SectionStat>, val type: ExamType) {
     val correct get() = sections.sumOf { it.correct }
     val wrong get() = sections.sumOf { it.wrong }
     val blank get() = sections.sumOf { it.blank }
     val netScore get() = net(correct, wrong)
 }
+data class NetSummary(val type: ExamType, val latest: Double, val best: Double, val average: Double, val count: Int)
+
+/** One summary per exam type, because TYT nets go up to 120 and AYT nets only to 80. [exams] is newest first. */
+fun netSummaries(exams: List<ExamStat>): List<NetSummary> =
+    exams.groupBy { it.type }.toSortedMap().map { (type, list) ->
+        val nets = list.map { it.netScore }
+        NetSummary(type, nets.first(), nets.max(), nets.average(), nets.size)
+    }
+
 private fun f(d: Double) = "%.2f".format(d)
 @Composable
 fun examDay(ms: Long): String {
@@ -56,6 +66,7 @@ fun StatsScreen(
             SectionStat(n, l.sumOf { it.total }, l.sumOf { it.correct }, l.sumOf { it.wrong }, l.sumOf { it.blank })
         }.sortedByDescending { it.lost }.take(5).toList()
     }
+    val summaries = remember(exams) { netSummaries(exams) }
     val topReasons = remember(loggedRows) {
         loggedRows.mapNotNull { it.reason }.groupingBy { it }.eachCount()
             .entries.sortedByDescending { it.value }.take(4)
@@ -119,14 +130,17 @@ fun StatsScreen(
         }
         item(key = "summary", contentType = "summary") {
             AppleCard(Modifier.fillMaxWidth().appear(1)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("Latest net"), style = MaterialTheme.typography.labelMedium, color = look.label2)
-                    CountUp(exams.first().netScore)
-                    Text(
-                        "${tr("Best")} ${f(exams.maxOf { it.netScore })} · ${tr("Average")} ${f(exams.map { it.netScore }.average())} · ${exams.size} ${tr("exams")}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = look.label2
-                    )
+                summaries.forEachIndexed { idx, s ->
+                    if (idx > 0) AppleDivider(Modifier.padding(horizontal = 16.dp))
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${examTypeLabel(s.type)} · ${tr("Latest net")}", style = MaterialTheme.typography.labelMedium, color = look.label2)
+                        CountUp(s.latest)
+                        Text(
+                            "${tr("Best")} ${f(s.best)} · ${tr("Average")} ${f(s.average)} · ${s.count} ${tr("exams")}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = look.label2
+                        )
+                    }
                 }
             }
         }
@@ -183,7 +197,7 @@ fun StatsScreen(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(e.label, style = MaterialTheme.typography.titleMedium)
-                        Text(examDay(e.date), style = MaterialTheme.typography.bodySmall, color = look.label2)
+                        Text("${examTypeLabel(e.type)} · ${examDay(e.date)}", style = MaterialTheme.typography.bodySmall, color = look.label2)
                     }
                     Text(f(e.netScore), style = MaterialTheme.typography.titleMedium, color = look.accent)
                     IconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, "Delete exam", tint = look.label2) }

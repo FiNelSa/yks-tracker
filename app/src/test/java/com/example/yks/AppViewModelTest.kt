@@ -2,20 +2,29 @@ package com.example.yks
 
 import android.app.Application
 import android.content.Context
+import android.net.Uri
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.example.yks.data.ExamType
 import com.example.yks.data.Outcome
+import com.example.yks.data.QuestionPhotos
+import com.example.yks.data.QuestionResult
+import com.example.yks.data.Review
 import com.example.yks.ui.ExamState
 import com.example.yks.ui.InputMode
+import com.example.yks.ui.Slot
 import com.example.yks.ui.encodeExamState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
@@ -66,5 +75,88 @@ class AppViewModelTest {
         assertEquals("live", restored.name)
         assertEquals(ExamType.AYT_SAY, restored.examType)
         assertEquals(Outcome.CORRECT, restored.answers[0])
+    }
+
+    @Test
+    fun switchingExamTypeAsksBeforeErasingAnswers() {
+        val vm = AppViewModel(app)
+        vm.exam.answers[0] = Outcome.CORRECT
+
+        vm.changeExamType(ExamType.AYT_SAY)
+        assertEquals(ExamType.TYT, vm.exam.examType)
+        assertEquals(Outcome.CORRECT, vm.exam.answers[0])
+        assertEquals(ExamType.AYT_SAY, vm.pendingExamType)
+
+        vm.confirmExamType()
+        assertEquals(ExamType.AYT_SAY, vm.exam.examType)
+        assertEquals(List(80) { null }, vm.exam.answers.toList())
+        assertNull(vm.pendingExamType)
+    }
+
+    @Test
+    fun switchingExamTypeWithNothingAnsweredNeedsNoConfirmation() {
+        val vm = AppViewModel(app)
+        vm.changeExamType(ExamType.AYT_SAY)
+        assertEquals(ExamType.AYT_SAY, vm.exam.examType)
+        assertNull(vm.pendingExamType)
+    }
+
+    @Test
+    fun savedExamsKeepTheirType() {
+        val vm = AppViewModel(app)
+        vm.saveExam("AYT mock", ExamType.AYT_SAY, listOf(loggedQuestion("amath", null)))
+        waitUntil { vm.exams.isNotEmpty() }
+        assertEquals(ExamType.AYT_SAY, vm.exams.single().type)
+    }
+
+    @Test
+    fun importRestoresPhotosAndSettingsButOnlyAfterConfirming() {
+        val vm = AppViewModel(app)
+        val backedUp = photo("q_backed_up.jpg")
+        vm.saveExam("Backed up", ExamType.TYT, listOf(loggedQuestion("math", backedUp)))
+        waitUntil { vm.loggedRows.size == 1 }
+        vm.updateDailyQuestionGoal(250)
+        val file = Uri.fromFile(File(app.cacheDir, "backup.zip"))
+        vm.exportBackup(file)
+        waitUntil { vm.backupStatus != null }
+        assertEquals("Backup saved.", vm.backupStatus)
+
+        vm.deleteExam(vm.exams.single())
+        waitUntil { vm.exams.isEmpty() && !backedUp.exists() }
+        val newer = photo("q_newer.jpg")
+        vm.saveExam("Newer", ExamType.TYT, listOf(loggedQuestion("math", newer)))
+        waitUntil { vm.loggedRows.size == 1 }
+        vm.updateDailyQuestionGoal(100)
+        val inProgress = photo("q_in_progress.jpg")
+        vm.exam.photos[0] = inProgress.absolutePath
+
+        vm.importBackup(file)
+        waitUntil { vm.pendingImport != null }
+        assertEquals("Newer", vm.exams.single().label)
+        assertEquals(100, vm.dailyQuestionGoal)
+
+        vm.confirmImport()
+        waitUntil { vm.backupStatus == "Backup restored." && vm.loggedRows.singleOrNull()?.label == "Backed up" }
+        assertEquals(backedUp.absolutePath, vm.loggedRows.single().photoPath)
+        assertEquals("q_backed_up.jpg", backedUp.readText())
+        assertEquals(250, vm.dailyQuestionGoal)
+        assertFalse("photo of a replaced exam", newer.exists())
+        assertTrue("photo of the exam being entered", inProgress.exists())
+    }
+
+    private fun photo(name: String) = File(QuestionPhotos.dir(app), name).apply { writeText(name) }
+
+    private fun loggedQuestion(sectionId: String, photo: File?) = Slot(sectionId, sectionId, 1) to QuestionResult(
+        examId = 0, sectionId = sectionId, number = 1, outcome = Outcome.WRONG, review = Review.LOGGED, photoPath = photo?.absolutePath
+    )
+
+    /** The view model works on background threads and reports back on the main looper. */
+    private fun waitUntil(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > deadline) throw AssertionError("Timed out")
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(10)
+        }
     }
 }

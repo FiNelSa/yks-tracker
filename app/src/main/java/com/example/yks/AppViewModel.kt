@@ -20,6 +20,7 @@ import androidx.room.withTransaction
 import com.example.yks.data.AppDb
 import com.example.yks.data.BackupManager
 import com.example.yks.data.BackupPayload
+import com.example.yks.data.BackupSettings
 import com.example.yks.data.Curriculum
 import com.example.yks.data.Exam
 import com.example.yks.data.ExamDao
@@ -51,15 +52,20 @@ import com.example.yks.ui.SectionStat
 import com.example.yks.ui.Slot
 import com.example.yks.ui.decodeExamState
 import com.example.yks.ui.encodeExamState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONException
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+
+/** A backup that has been read but not applied: importing replaces everything, so the user confirms first. */
+class PendingImport(val uri: Uri, val payload: BackupPayload)
 
 /** All app state that used to live inside the MainActivity composable. */
 class AppViewModel(app: Application) : AndroidViewModel(app) {
@@ -102,6 +108,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var openTopicKey by mutableStateOf<String?>(null); private set
     var showLogged by mutableStateOf(false); private set
     var toDelete by mutableStateOf<ExamStat?>(null)
+    /** Asks before switching exam type, because that erases the answers entered so far. */
+    var pendingExamType by mutableStateOf<ExamType?>(null)
+    var pendingImport by mutableStateOf<PendingImport?>(null)
 
     private var rawExamRows by mutableStateOf<List<ExamSectionStatRow>>(emptyList())
     val exams: List<ExamStat> by derivedStateOf {
@@ -111,7 +120,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 row.sectionId?.let { id ->
                     SectionStat(names[id] ?: id, row.total, row.correct, row.wrong, row.blank)
                 }
-            })
+            }, ExamType.values().firstOrNull { it.code == first.type } ?: ExamType.TYT)
         }
     }
     var logged by mutableStateOf(0); private set
@@ -206,6 +215,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeExamType(type: ExamType) {
         if (exam.examType == type) return
+        if (exam.answers.any { it != null }) pendingExamType = type else switchExamType(type)
+    }
+
+    fun confirmExamType() {
+        pendingExamType?.let { switchExamType(it) }
+        pendingExamType = null
+    }
+
+    private fun switchExamType(type: ExamType) {
         val oldPhotos = exam.photos.values.toList()
         exam.examType = type
         exam.resize(slotsFor(type).size)
@@ -277,25 +295,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { dao.deleteTodoNote(note) }
     }
 
-    suspend fun buildBackupJson(): String = withContext(Dispatchers.IO) {
-        val payload = BackupPayload(
-            exams = dao.allExams(),
-            results = dao.allResults(),
-            topics = dao.allTopicProgress(),
-            sessions = dao.sessions(),
-            notes = dao.todoNotes(),
-            solved = dao.solvedQuestions()
+    private suspend fun buildBackup() = BackupPayload(
+        exams = dao.allExams(),
+        results = dao.allResults(),
+        topics = dao.allTopicProgress(),
+        sessions = dao.sessions(),
+        notes = dao.todoNotes(),
+        solved = dao.solvedQuestions(),
+        settings = BackupSettings(
+            hue, bgHue, bgTint, glassOpacity, dark, lang.name, cur, clock24, exam.mode.name,
+            dailyQuestionGoal, dailyStudyMinutesGoal, yksDateEpochDay
         )
-        BackupManager.encode(payload)
-    }
+    )
 
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {
             backupStatus = try {
-                val json = buildBackupJson()
+                val payload = buildBackup()
+                val photos = payload.results.mapNotNull { r -> r.photoPath?.let(::File) }.filter { it.isFile }.distinctBy { it.name }
                 withContext(Dispatchers.IO) {
                     getApplication<Application>().contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.toByteArray(Charsets.UTF_8))
+                        BackupManager.write(out, payload, photos)
                     } ?: throw IOException("Could not open output stream")
                 }
                 "Backup saved."
@@ -306,14 +326,54 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun importBackup(uri: Uri) {
+        backupStatus = null
+        viewModelScope.launch {
+            try {
+                pendingImport = PendingImport(uri, readBackup(uri))
+            } catch (e: Exception) {
+                backupStatus = "Couldn't read backup file."
+            }
+        }
+    }
+
+    fun confirmImport() {
+        val import = pendingImport ?: return
+        pendingImport = null
         viewModelScope.launch {
             backupStatus = try {
-                val json = withContext(Dispatchers.IO) {
-                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { input ->
-                        input.bufferedReader(Charsets.UTF_8).readText()
-                    } ?: throw IOException("Could not open input stream")
+                restore(import)
+                "Backup restored."
+            } catch (e: Exception) {
+                "Couldn't read backup file."
+            }
+        }
+    }
+
+    private suspend fun readBackup(uri: Uri, onPhoto: (String, InputStream) -> Unit = { _, _ -> }): BackupPayload =
+        withContext(Dispatchers.IO) {
+            getApplication<Application>().contentResolver.openInputStream(uri)?.use { BackupManager.read(it, onPhoto) }
+                ?: throw IOException("Could not open input stream")
+        }
+
+    private suspend fun restore(import: PendingImport) {
+        val payload = import.payload
+        val photoDir = QuestionPhotos.dir(getApplication())
+        // Paths in a backup belong to the phone that made it; only the file names carry over.
+        fun local(path: String) = File(photoDir, File(path).name)
+        val wanted = payload.results.mapNotNull { r -> r.photoPath?.let { local(it).name } }.toSet()
+        val replaced = dao.allResults().mapNotNull { it.photoPath }
+        val added = mutableListOf<File>()
+        val results = try {
+            readBackup(import.uri) { name, content ->
+                val file = File(photoDir, name)
+                if (name in wanted && !file.exists()) {
+                    added += file
+                    file.outputStream().use { content.copyTo(it) }
                 }
-                val payload = BackupManager.decode(json)
+            }
+            payload.results.map { r ->
+                r.copy(photoPath = r.photoPath?.let(::local)?.takeIf { it.isFile }?.absolutePath)
+            }.also { results ->
                 db.withTransaction {
                     dao.clearResults()
                     dao.clearExams()
@@ -322,17 +382,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     dao.clearTodoNotes()
                     dao.clearSolvedQuestions()
                     dao.insertExams(payload.exams)
-                    dao.insertResults(payload.results)
+                    dao.insertResults(results)
                     dao.insertTopicProgress(payload.topics)
                     dao.insertSessions(payload.sessions)
                     dao.insertTodoNotes(payload.notes)
                     dao.insertSolvedQuestions(payload.solved)
                 }
-                "Backup restored."
-            } catch (e: Exception) {
-                "Couldn't read backup file."
             }
+        } catch (e: Exception) {
+            // Cancelled may mean already committed; a stray file is harmless, a missing photo is not.
+            if (e !is CancellationException) added.forEach { it.delete() }
+            throw e
         }
+        payload.settings?.let(::applySettings)
+        (replaced - results.mapNotNull { it.photoPath }.toSet()).forEach { QuestionPhotos.delete(getApplication(), it) }
+    }
+
+    private fun applySettings(s: BackupSettings) {
+        updateHue(s.hue); updateBgHue(s.bgHue); updateBgTint(s.bgTint); updateGlassOpacity(s.glassOpacity)
+        updateDark(s.dark)
+        updateClock24(s.clock24)
+        updateDailyQuestionGoal(s.dailyQuestionGoal)
+        updateDailyStudyMinutesGoal(s.dailyStudyMinutesGoal)
+        updateYksDate(s.yksDateEpochDay)
+        Lang.values().firstOrNull { it.name == s.lang }?.let(::updateLang)
+        InputMode.values().firstOrNull { it.name == s.mode }?.let(::changeMode)
+        if (s.cur == "maarif" || s.cur == "classic") updateCur(s.cur)
     }
 
     fun clearBackupStatus() { backupStatus = null }

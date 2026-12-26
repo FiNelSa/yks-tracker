@@ -53,7 +53,7 @@ data class LoggedRow(
 
 /** Aggregated result counts for one exam and section. */
 data class ExamSectionStatRow(
-    val examId: Long, val label: String, val date: Long, val sectionId: String?,
+    val examId: Long, val type: String, val label: String, val date: Long, val sectionId: String?,
     val total: Int, val correct: Int, val wrong: Int, val blank: Int
 )
 
@@ -67,24 +67,24 @@ data class ExamSectionStatRow(
     @Insert suspend fun insertExam(e: Exam): Long
     @Insert suspend fun insertResults(r: List<QuestionResult>)
     @Query("""
-        SELECT e.id AS examId, e.label, e.date, q.sectionId,
+        SELECT e.id AS examId, e.type, e.label, e.date, q.sectionId,
             COUNT(q.id) AS total,
             SUM(CASE WHEN q.outcome = 'CORRECT' THEN 1 ELSE 0 END) AS correct,
             SUM(CASE WHEN q.outcome = 'WRONG' THEN 1 ELSE 0 END) AS wrong,
             SUM(CASE WHEN q.outcome = 'BLANK' THEN 1 ELSE 0 END) AS blank
         FROM Exam e LEFT JOIN QuestionResult q ON q.examId = e.id
-        GROUP BY e.id, e.label, e.date, q.sectionId
+        GROUP BY e.id, e.type, e.label, e.date, q.sectionId
         ORDER BY e.date DESC, q.sectionId
     """)
     suspend fun examSectionStats(): List<ExamSectionStatRow>
     @Query("""
-        SELECT e.id AS examId, e.label, e.date, q.sectionId,
+        SELECT e.id AS examId, e.type, e.label, e.date, q.sectionId,
             COUNT(q.id) AS total,
             SUM(CASE WHEN q.outcome = 'CORRECT' THEN 1 ELSE 0 END) AS correct,
             SUM(CASE WHEN q.outcome = 'WRONG' THEN 1 ELSE 0 END) AS wrong,
             SUM(CASE WHEN q.outcome = 'BLANK' THEN 1 ELSE 0 END) AS blank
         FROM Exam e LEFT JOIN QuestionResult q ON q.examId = e.id
-        GROUP BY e.id, e.label, e.date, q.sectionId
+        GROUP BY e.id, e.type, e.label, e.date, q.sectionId
         ORDER BY e.date DESC, q.sectionId
     """)
     fun observeExamSectionStats(): Flow<List<ExamSectionStatRow>>

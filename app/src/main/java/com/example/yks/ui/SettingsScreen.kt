@@ -66,7 +66,7 @@ fun SettingsScreen(
     onResumePendingInstall: () -> Unit = {}
 ) {
     val look = LocalLook.current
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) onExportBackup(uri)
     }
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -175,7 +175,7 @@ fun SettingsScreen(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                         Text(tr("Glass opacity"), style = MaterialTheme.typography.bodyMedium)
                         val modeLabel = when {
-                            glassOpacity < 0.30f -> tr("Clear")
+                            glassOpacity < 0.30f -> tr("Transparent")
                             glassOpacity < 0.72f -> tr("Regular")
                             else -> tr("Frosted")
                         }
@@ -309,12 +309,12 @@ fun SettingsScreen(
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
-                        { exportLauncher.launch("yks-tracker-backup-${LocalDate.now()}.json") },
+                        { exportLauncher.launch("yks-tracker-backup-${LocalDate.now()}.zip") },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f)
                     ) { Text(tr("Export backup"), maxLines = 1) }
                     OutlinedButton(
-                        { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                        { importLauncher.launch(arrayOf("application/zip", "application/json", "text/plain", "*/*")) },
                         shape = RoundedCornerShape(50),
                         modifier = Modifier.weight(1f)
                     ) { Text(tr("Import backup"), maxLines = 1) }
