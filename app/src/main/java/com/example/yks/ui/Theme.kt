@@ -120,6 +120,10 @@ val LocalLook = compositionLocalOf { Look(211f, false) }
 /** True on tablets / wide windows (>= 600dp): screens switch to side-by-side layouts. */
 val LocalWide = compositionLocalOf { false }
 
+/** Space a full-width control at the bottom leaves free for the phone's menu button; [inset] is its distance from the screen edge. */
+@Composable
+fun menuGap(inset: Dp): Dp = if (LocalWide.current) 0.dp else 104.dp - inset
+
 /** Apple iOS-inspired type scale with crisp weights and balanced tracking. */
 private val AppTypography = Typography(
     displaySmall = TextStyle(fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp, fontFeatureSettings = "tnum"),

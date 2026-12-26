@@ -115,7 +115,7 @@ fun TodoScreen(
                     draft = null
                 },
                 shape = RoundedCornerShape(50),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, end = menuGap(28.dp)),
                 enabled = current.header.isNotBlank() || current.body.isNotBlank()
             ) {
                 Text(tr("Save note"))

@@ -39,6 +39,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +73,7 @@ private object RadialWheel {
     const val RingRadius = 80f
     const val ItemSize = 48f
     const val HubSize = 88f
+    const val IdleHubSize = 64f
     const val DockRange = 115f
 }
 
@@ -252,7 +257,7 @@ private fun Shell(
                     AnimatedVisibility(barVisible,
                         enter = fadeIn(tween(200)) + slideInVertically(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)) { it },
                         exit = fadeOut(tween(140)) + slideOutVertically(tween(200)) { it }) {
-                        Box(Modifier.padding(bottom = 8.dp).widthIn(max = 900.dp)) { bar() }          // logged questions bar
+                        Box(Modifier.padding(bottom = 8.dp, end = menuGap(12.dp)).widthIn(max = 900.dp)) { bar() }          // logged questions bar
                     }
                 }
             }
@@ -299,8 +304,17 @@ private fun DockRail(tab: Tab, onTab: (Tab) -> Unit) {
     }
 }
 
+/**
+ * Idle, only the hub shows, as a round button that blocks nothing else. Tapping it opens the wheel around it;
+ * picking a tab, tapping outside, tapping the hub or Back closes it again.
+ */
 @Composable
 private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val openness = animateFloatAsState(if (open) 1f else 0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium), label = "wheel-open")
+    val ringShown by remember { derivedStateOf { openness.value > 0.01f } }
+    if (open) BackHandler { open = false }   // composed on opening, so it wins over the current screen's own handler
+    val pick = remember(onTab) { { item: Tab -> open = false; onTab(item) } }
     val tabs = remember { Tab.values().toList() }
     val step = 360f / tabs.size
     val activeIndex = tabs.indexOf(tab)
@@ -316,6 +330,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val focusedIndex by remember(tabs.size) { derivedStateOf { radialSelectedIndex(tabs.size, rotation.floatValue) } }
     val focused = tabs[focusedIndex]
     val look = LocalLook.current
+    val menuLabel = "${tr("Menu")}: ${tr(tab.title)}"
     val backdrop = remember { radialBackdropGeometry(visibleSize = RadialWheel.VisibleSize, circleSize = RadialWheel.CircleSize) }
     val wheelCenter = backdrop.circleSize / 2f
     val itemSize = RadialWheel.ItemSize
@@ -326,20 +341,20 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
     val engage = animateFloatAsState(if (touching) 1f else 0f, spring(stiffness = Spring.StiffnessMediumLow), label = "dock")
     val dockRange = RadialWheel.DockRange
     // Remembered so a spin only recomposes the tabs whose selected state actually changed.
-    val onSelect = remember(tabs, onTab, step) {
+    val onSelect = remember(tabs, pick, step) {
         { index: Int, item: Tab ->
             spinJob?.cancel()
             rotation.floatValue = -index * step
-            onTab(item)
+            pick(item)
         }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Box(
-            Modifier.align(Alignment.BottomEnd).padding(16.dp).size(backdrop.visibleSize.dp)
-                // clip right/bottom at the wheel box (the inner square), so the circle ends there
-                .drawWithContent { clipRect(left = -size.width, top = -size.height) { this@drawWithContent.drawContent() } }
-                .pointerInput(Unit) {
+        if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) {   // a touch anywhere else closes the wheel
+            awaitEachGesture { awaitFirstDown().consume(); open = false }
+        })
+        // Touch handling exists only while open; when idle, touches beside the hub reach the screen below.
+        val wheelTouch = if (!open) Modifier else Modifier.pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(
                             requireUnconsumed = false,
@@ -363,7 +378,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                         }
                     }
                 }
-                .pointerInput(tabs.size, activeIndex, onTab, view, backdrop) {
+                .pointerInput(tabs.size, activeIndex, pick, view, backdrop) {
             var previousAngle = 0f
             var previousEventTime = 0L
             var hasPreviousDragSample = false
@@ -412,7 +427,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                             targetValue = -index * step,
                             animationSpec = spring(Spring.DampingRatioMediumBouncy)
                         ) { value, _ -> rotation.floatValue = value }
-                        onTab(tabs[index])
+                        pick(tabs[index])
                     }
                 },
                 onDragCancel = {
@@ -436,16 +451,22 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                 change.consume()
             }
         }
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(16.dp).size(backdrop.visibleSize.dp)
+                // clip right/bottom at the wheel box (the inner square), so the circle ends there
+                .drawWithContent { clipRect(left = -size.width, top = -size.height) { this@drawWithContent.drawContent() } }
+                .then(wheelTouch)
         ) {
-            Glass(
+            if (ringShown) Glass(
                 Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
-                    .requiredSize(backdrop.circleSize.dp),
+                    .requiredSize(backdrop.circleSize.dp)
+                    .graphicsLayer { alpha = openness.value; scaleX = openness.value; scaleY = openness.value },
                 radius = (backdrop.circleSize / 2f).dp,
                 solid = false
             ) {}
-            tabs.forEachIndexed { index, item ->
+            if (ringShown) tabs.forEachIndexed { index, item ->
                 RadialItem(
-                    index = index, item = item, itemCount = tabs.size, rotation = rotation, finger = finger, engage = engage,
+                    index = index, item = item, itemCount = tabs.size, rotation = rotation, finger = finger, engage = engage, openness = openness,
                     selected = index == focusedIndex, wheelCenter = wheelCenter, itemSize = itemSize,
                     ringRadius = ringRadius, dockRange = dockRange, visibleSize = backdrop.visibleSize,
                     onSelect = onSelect
@@ -455,9 +476,13 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                 Modifier.offset(
                     x = (wheelCenter - hubSize / 2f).dp,
                     y = (wheelCenter - hubSize / 2f).dp
-                ).size(hubSize.dp),
+                ).size(hubSize.dp).graphicsLayer {
+                    val s = (RadialWheel.IdleHubSize + (hubSize - RadialWheel.IdleHubSize) * openness.value) / hubSize
+                    scaleX = s; scaleY = s
+                }.semantics { contentDescription = menuLabel; role = Role.Button },
                 radius = (hubSize / 2f).dp,
-                solid = false
+                solid = !open,   // readable over whatever is behind it
+                onClick = { open = !open }
             ) {
                 Crossfade(focused, Modifier.fillMaxSize(), tween(160, easing = FastOutSlowInEasing), label = "hub") { item ->
                     Column(
@@ -465,8 +490,8 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(item.icon, contentDescription = null, modifier = Modifier.size(24.dp), tint = look.accent)
-                        Text(
+                        Icon(item.icon, contentDescription = null, modifier = Modifier.size(if (open) 24.dp else 34.dp), tint = look.accent)
+                        if (open) Text(
                             tr(item.title),
                             style = MaterialTheme.typography.labelSmall,
                             textAlign = TextAlign.Center,
@@ -502,7 +527,7 @@ private fun radialItemLayout(
 
 @Composable
 private fun RadialItem(
-    index: Int, item: Tab, itemCount: Int, rotation: State<Float>, finger: State<Offset>, engage: State<Float>,
+    index: Int, item: Tab, itemCount: Int, rotation: State<Float>, finger: State<Offset>, engage: State<Float>, openness: State<Float>,
     selected: Boolean, wheelCenter: Float, itemSize: Float, ringRadius: Float, dockRange: Float,
     visibleSize: Float, onSelect: (Int, Tab) -> Unit
 ) {
@@ -546,10 +571,12 @@ private fun RadialItem(
             .graphicsLayer {
                 val l = radialItemLayout(index, itemCount, rotation.value, finger.value, engage.value,
                     wheelCenter, itemSize, ringRadius, dockRange, scale.value)
-                translationX = (wheelCenter + l.dx - itemSize / 2f).dp.toPx()
-                translationY = (wheelCenter + l.dy - itemSize / 2f).dp.toPx()
-                scaleX = l.size
-                scaleY = l.size
+                val o = openness.value   // items slide out from behind the hub
+                translationX = (wheelCenter + l.dx * o - itemSize / 2f).dp.toPx()
+                translationY = (wheelCenter + l.dy * o - itemSize / 2f).dp.toPx()
+                scaleX = l.size * o
+                scaleY = l.size * o
+                alpha = o
             },
         radius = (itemSize / 2f).dp,
         onClick = { onSelect(index, item) }

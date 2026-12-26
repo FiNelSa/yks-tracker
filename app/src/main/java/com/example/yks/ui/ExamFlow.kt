@@ -273,7 +273,7 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
                 }
             }
         }
-        Button({ st.confirmed = true }, Modifier.fillMaxWidth(), enabled = left == 0) {
+        Button({ st.confirmed = true }, Modifier.fillMaxWidth().padding(end = menuGap(28.dp)), enabled = left == 0) {
             Text(if (left == 0) tr("Continue to review") else "$left ${tr("unanswered")}")
         }
     }

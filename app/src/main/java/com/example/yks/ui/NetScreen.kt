@@ -33,7 +33,7 @@ fun NetScreen() {
     } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Result()
         Subjects()
-        Spacer(Modifier.height(180.dp))   // room to scroll above the radial menu
+        Spacer(Modifier.height(104.dp))   // room to scroll above the menu button
     }
 }
 

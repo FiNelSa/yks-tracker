@@ -26,7 +26,7 @@ internal val TR_PAIRS = listOf(
     "Estimated rank" to "Tahmini başarı sırası",
     "Diploma grade (50–100, optional)" to "Diploma notu (50–100, isteğe bağlı)",
     "Rough estimate from 2026 data. Real score and rank change every year." to "2026 verisine dayalı kaba tahmin. Gerçek puan ve sıralama her yıl değişir.",
-    "Stats" to "İstatistikler", "Add Exam" to "Sınav Ekle", "Topics" to "Konular", "Settings" to "Ayarlar",
+    "Menu" to "Menü", "Stats" to "İstatistikler", "Add Exam" to "Sınav Ekle", "Topics" to "Konular", "Settings" to "Ayarlar",
     "Logged questions" to "Kayıtlı sorular", "Delete this exam?" to "Bu sınav silinsin mi?", "Delete" to "Sil", "Cancel" to "İptal",
     "and its logged questions will be removed. This can't be undone." to "ve kayıtlı soruları silinecek. Bu işlem geri alınamaz.",
     "skipped" to "atlandı",
