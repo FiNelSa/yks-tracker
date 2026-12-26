@@ -39,7 +39,6 @@ fun netSummaries(exams: List<ExamStat>): List<NetSummary> =
         NetSummary(type, nets.first(), nets.max(), nets.average(), nets.size)
     }
 
-private fun f(d: Double) = "%.2f".format(d)
 @Composable
 fun examDay(ms: Long): String {
     val locale = if (LocalLang.current == Lang.TR) Locale("tr") else Locale.ENGLISH
@@ -136,7 +135,7 @@ fun StatsScreen(
                         Text("${examTypeLabel(s.type)} · ${tr("Latest net")}", style = MaterialTheme.typography.labelMedium, color = look.label2)
                         CountUp(s.latest)
                         Text(
-                            "${tr("Best")} ${f(s.best)} · ${tr("Average")} ${f(s.average)} · ${s.count} ${tr("exams")}",
+                            "${tr("Best")} ${num(s.best)} · ${tr("Average")} ${num(s.average)} · ${s.count} ${tr("exams")}",
                             style = MaterialTheme.typography.bodySmall,
                             color = look.label2
                         )
@@ -182,7 +181,7 @@ fun StatsScreen(
                         if (idx > 0) AppleDivider()
                         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
                             Text(s.name, style = MaterialTheme.typography.bodyMedium)
-                            Text("-${f(s.lost)}  (${s.wrong}${tr("w")} · ${s.blank}${tr("b")})", style = MaterialTheme.typography.labelMedium, color = look.danger)
+                            Text("-${num(s.lost)}  (${s.wrong}${tr("w")} · ${s.blank}${tr("b")})", style = MaterialTheme.typography.labelMedium, color = look.danger)
                         }
                     }
                 }
@@ -199,8 +198,8 @@ fun StatsScreen(
                         Text(e.label, style = MaterialTheme.typography.titleMedium)
                         Text("${examTypeLabel(e.type)} · ${examDay(e.date)}", style = MaterialTheme.typography.bodySmall, color = look.label2)
                     }
-                    Text(f(e.netScore), style = MaterialTheme.typography.titleMedium, color = look.accent)
-                    IconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, "Delete exam", tint = look.label2) }
+                    Text(num(e.netScore), style = MaterialTheme.typography.titleMedium, color = look.accent)
+                    IconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, tr("Delete this exam"), tint = look.label2) }
                 }
             }
         }
@@ -230,7 +229,7 @@ fun ExamDetailScreen(e: ExamStat, onDelete: (ExamStat) -> Unit) {
                     Cols(tr("Section"), tr("C"), tr("W"), tr("B"), tr("Net"), bold = true)
                     e.sections.forEach { s ->
                         AppleDivider(Modifier.padding(vertical = 8.dp))
-                        Cols(s.name, "${s.correct}", "${s.wrong}", "${s.blank}", f(s.netScore))
+                        Cols(s.name, "${s.correct}", "${s.wrong}", "${s.blank}", num(s.netScore))
                     }
                 }
             }

@@ -173,7 +173,7 @@ fun ExamFlow(
             }
             else -> {
                 val c = a.count { it == Outcome.CORRECT }; val w = a.count { it == Outcome.WRONG }
-                Text("${tr("Net")}: ${"%.2f".format(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
+                Text("${tr("Net")}: ${num(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
                 Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
                 Spacer(Modifier.height(16.dp))
                 OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,

@@ -14,6 +14,10 @@ val LocalLang = compositionLocalOf { Lang.EN }
 @Composable
 fun tr(s: String): String = if (LocalLang.current == Lang.TR) TR_DICT[s] ?: s else s
 
+/** Two decimals the way the app language writes them: 30,25 in Turkish, 30.25 in English. */
+fun num(value: Double, lang: Lang): String = String.format(lang.locale, "%.2f", value)
+@Composable fun num(value: Double): String = num(value, LocalLang.current)
+
 internal val TR_PAIRS = listOf(
     "Net Calculator" to "Net Hesaplama",
     "questions" to "soru",
@@ -79,7 +83,7 @@ internal val TR_PAIRS = listOf(
     "Daily question goal" to "Günlük soru hedefi", "Daily study goal" to "Günlük çalışma hedefi",
     "YKS date" to "YKS tarihi",
     "Backup & restore" to "Yedekleme ve geri yükleme",
-    "Export backup" to "Yedeği dışa aktar", "Import backup" to "Yedeği içe aktar",
+    "Export backup" to "Dışa aktar", "Import backup" to "İçe aktar",
     "Backup saved." to "Yedek kaydedildi.", "Backup restored." to "Yedek geri yüklendi.",
     "Replace all data?" to "Tüm veriler değiştirilsin mi?", "Backup from" to "Yedek tarihi:",
     "Everything in the app now will be replaced. This can't be undone." to "Uygulamadaki her şey bu yedekle değiştirilecek. Bu işlem geri alınamaz.",

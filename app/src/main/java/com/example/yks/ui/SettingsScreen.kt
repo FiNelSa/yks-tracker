@@ -36,6 +36,7 @@ import com.example.yks.data.UpdateCheckResult
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -269,7 +270,7 @@ fun SettingsScreen(
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            LocalDate.ofEpochDay(yksDateEpochDay).toString(),
+                            LocalDate.ofEpochDay(yksDateEpochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy", LocalLang.current.locale)),
                             style = MaterialTheme.typography.labelLarge,
                             color = look.accent
                         )

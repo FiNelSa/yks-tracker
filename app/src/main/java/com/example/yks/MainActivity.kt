@@ -1,10 +1,13 @@
 package com.example.yks
 import android.annotation.SuppressLint
+import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.SoundEffectConstants
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.*
@@ -96,6 +99,13 @@ private fun App(vm: AppViewModel) {
     val today = LocalDate.now()
     val streakDays = remember(vm.sessions, vm.solved, today) { studyStreakDays(vm.sessions, vm.solved, today) }
     val daysToYks = remember(vm.yksDateEpochDay, today) { daysUntilYks(LocalDate.ofEpochDay(vm.yksDateEpochDay), today) }
+
+    // The app has its own dark switch, so the status bar icons must follow it and not the phone's setting.
+    val activity = LocalActivity.current as? ComponentActivity
+    LaunchedEffect(activity, vm.dark) {
+        val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { vm.dark }
+        activity?.enableEdgeToEdge(style, style)
+    }
 
     BackHandler(enabled = vm.tab != Tab.STATS || vm.openDate != null || vm.showLogged) { vm.back() }
 
@@ -224,7 +234,7 @@ private fun Shell(
                 Column(Modifier.weight(1f).fillMaxHeight()) {
                     Glass(Modifier.fillMaxWidth().padding(top = 8.dp), radius = 28.dp) {            // top island: active menu
                         Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AnimatedVisibility(canGoBack) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                            AnimatedVisibility(canGoBack) { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } }
                             if (!canGoBack) Spacer(Modifier.width(12.dp))
                             Crossfade(title, animationSpec = tween(240, easing = FastOutSlowInEasing), label = "title") {
                                 Text(tr(it), style = MaterialTheme.typography.titleLarge)

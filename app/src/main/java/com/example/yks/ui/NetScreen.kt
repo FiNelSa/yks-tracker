@@ -24,7 +24,6 @@ private val DERSLER = listOf(
 private val entries = mutableStateMapOf<String, String>()   // kept while the app is open
 
 private fun value(key: String) = entries[key]?.toIntOrNull() ?: 0
-private fun fmt(d: Double) = String.format(java.util.Locale("tr"), "%.2f", d)
 
 @Composable
 fun NetScreen() {
@@ -57,7 +56,7 @@ private fun SubjectCard(i: Int, ders: Ders) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("${ders.name}  (${ders.max} ${tr("questions")})", style = MaterialTheme.typography.titleMedium)
-                Text("${tr("Net")} ${fmt(score)}", style = MaterialTheme.typography.labelLarge, color = color)
+                Text("${tr("Net")} ${num(score)}", style = MaterialTheme.typography.labelLarge, color = color)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(tr("Correct"), "d$i", ders.max - wrong, Modifier.weight(1f))
@@ -94,10 +93,10 @@ private fun Result() {
                 Text(tr("Estimated SAY score"), style = MaterialTheme.typography.labelLarge, color = look.label2)
                 TextButton(onClick = { entries.clear() }) { Text(tr("Clear")) }
             }
-            Text(fmt(score), style = MaterialTheme.typography.displaySmall, color = look.accent)
-            Text("${tr("Estimated rank")}: ${sayRank(score)?.let { "~%,d".format(it) } ?: "—"}", style = MaterialTheme.typography.bodyMedium)
+            Text(num(score), style = MaterialTheme.typography.displaySmall, color = look.accent)
+            Text("${tr("Estimated rank")}: ${sayRank(score)?.let { String.format(LocalLang.current.locale, "~%,d", it) } ?: "—"}", style = MaterialTheme.typography.bodyMedium)
             AppleDivider()
-            Text("TYT net: ${fmt(nets.take(4).sum())}    AYT net: ${fmt(nets.drop(4).sum())}", style = MaterialTheme.typography.labelLarge)
+            Text("TYT net: ${num(nets.take(4).sum())}    AYT net: ${num(nets.drop(4).sum())}", style = MaterialTheme.typography.labelLarge)
             OutlinedTextField(
                 entries["obp"] ?: "",
                 { s -> entries["obp"] = s.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) },

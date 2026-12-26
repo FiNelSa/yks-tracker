@@ -217,7 +217,7 @@ private fun DayPanel(day: LocalDate, secs: Long, lessonSecs: Map<String, Long>, 
             dayExams.forEach { e ->
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text(e.label, style = MaterialTheme.typography.bodyMedium)
-                    Text("${tr("Net")} ${"%.2f".format(e.netScore)}", style = MaterialTheme.typography.labelMedium, color = look.accent2)
+                    Text("${tr("Net")} ${num(e.netScore)}", style = MaterialTheme.typography.labelMedium, color = look.accent2)
                 }
             }
         }

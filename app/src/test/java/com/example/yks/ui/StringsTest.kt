@@ -11,6 +11,12 @@ class StringsTest {
     }
 
     @Test
+    fun numbersUseTheDecimalMarkOfTheAppLanguage() {
+        assertEquals("30,25", num(30.25, Lang.TR))
+        assertEquals("30.25", num(30.25, Lang.EN))
+    }
+
+    @Test
     fun turkishTextIsCapitalisedWithTurkishRules() {
         assertEquals("GERİ SAYIM", "Geri sayım".uppercase(Lang.TR.locale))
         assertEquals("SETTINGS", "Settings".uppercase(Lang.EN.locale))

@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -109,6 +110,8 @@ class Look(
     val separator = if (dark) Color(0xFFEBEBF5).copy(alpha = 0.16f) else Color(0xFF3C3C43).copy(alpha = 0.14f)
     val fill = if (dark) Color(0xFF787880).copy(alpha = 0.28f) else Color(0xFF787880).copy(alpha = 0.12f)
     val solid = if (dark) Color(0xFF1C1C1E) else Color.White
+    /** Selected chips and tonal buttons. */
+    val selected = accent.copy(alpha = if (dark) 0.34f else 0.18f).compositeOver(solid)
     val danger = if (dark) Color(0xFFFF453A) else Color(0xFFD70015)
     val success = if (dark) Color(0xFF30D158) else Color(0xFF1E8E3E)
 }
@@ -151,6 +154,8 @@ fun AppTheme(
             primary = look.accent,
             onPrimary = look.onAccent,
             secondary = look.accent2,
+            secondaryContainer = look.selected,
+            onSecondaryContainer = look.text,
             background = Color.Transparent,
             surface = look.solid,
             surfaceVariant = look.fill,
@@ -163,6 +168,8 @@ fun AppTheme(
             primary = look.accent,
             onPrimary = look.onAccent,
             secondary = look.accent2,
+            secondaryContainer = look.selected,
+            onSecondaryContainer = look.text,
             background = Color.Transparent,
             surface = look.solid,
             surfaceVariant = look.fill,
@@ -443,7 +450,7 @@ fun Modifier.appear(index: Int = 0): Modifier {
 fun CountUp(value: Double, prefix: String = "", style: TextStyle = MaterialTheme.typography.displaySmall) {
     val a = remember { Animatable(0f) }
     LaunchedEffect(value) { a.animateTo(value.toFloat(), tween(750, easing = FastOutSlowInEasing)) }
-    Text(prefix + "%.2f".format(a.value), style = style)
+    Text(prefix + num(a.value.toDouble()), style = style)
 }
 
 /** Progress bar that fills smoothly. */
