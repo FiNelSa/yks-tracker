@@ -79,5 +79,15 @@ private val TR_DICT = mapOf(
     "Couldn't save backup." to "Yedek kaydedilemedi.", "Couldn't read backup file." to "Yedek dosyası okunamadı.",
     "Downloading update..." to "Güncelleme indiriliyor...",
     "Install downloaded update" to "İndirilen güncellemeyi yükle",
-    "Update failed" to "Güncelleme başarısız"
+    "Update failed" to "Güncelleme başarısız",
+    "Colors & Liquid Glass" to "Renkler ve Liquid Glass",
+    "Liquid Glass" to "Liquid Glass", "Live preview" to "Canlı önizleme",
+    "Accent" to "Vurgu", "Presets" to "Hazır temalar",
+    "Accent color" to "Vurgu rengi", "Ambient glow color" to "Arka plan ışıltısı",
+    "Background tint" to "Arka plan tonu", "Glass opacity" to "Cam yoğunluğu",
+    "Clear" to "Şeffaf", "Regular" to "Normal", "Frosted" to "Buzlu",
+    "Reset colors" to "Renkleri sıfırla", "General" to "Genel",
+    "Ocean" to "Okyanus", "Indigo" to "Çivit", "Iris" to "İris",
+    "Rose" to "Gül", "Coral" to "Mercan", "Mint" to "Nane",
+    "Teal" to "Turkuaz", "Slate" to "Kaya"
 )

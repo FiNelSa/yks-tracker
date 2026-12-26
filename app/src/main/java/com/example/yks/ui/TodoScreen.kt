@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -27,30 +28,35 @@ fun TodoScreen(
     var noteToDelete by remember { mutableStateOf<TodoNote?>(null) }
     BackHandler(enabled = draft != null) { draft = null }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    val look = LocalLook.current
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
         if (draft == null) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("Notes"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                IconButton(onClick = {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                AppleSectionHeader(tr("Notes"), modifier = Modifier.weight(1f))
+                FilledTonalIconButton(onClick = {
                     draft = NoteDraft(id = null, header = "", body = "", done = false, createdAt = System.currentTimeMillis())
                 }) {
-                    Icon(Icons.Default.Add, contentDescription = tr("Add note"))
+                    Icon(Icons.Default.Add, contentDescription = tr("Add note"), tint = look.accent)
                 }
             }
             if (notes.isEmpty()) {
-                Column(
-                    Modifier.fillMaxSize(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(tr("No notes yet"), style = MaterialTheme.typography.titleMedium)
-                    Text(tr("Tap + to write a note"), style = MaterialTheme.typography.bodyMedium)
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    AppleCard(Modifier.fillMaxWidth(0.85f)) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(tr("No notes yet"), style = MaterialTheme.typography.titleMedium)
+                            Text(tr("Tap + to write a note"), style = MaterialTheme.typography.bodySmall, color = look.label2)
+                        }
+                    }
                 }
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(bottom = 12.dp)
+                    contentPadding = PaddingValues(bottom = 104.dp)
                 ) {
                     items(notes, key = { it.id }) { note ->
                         NoteCard(
@@ -65,30 +71,36 @@ fun TodoScreen(
             }
         } else {
             val current = draft!!
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
                 IconButton(onClick = { draft = null }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr("Back"), tint = look.accent)
                 }
                 Text(
                     tr(if (current.id == null) "New note" else "Edit note"),
                     style = MaterialTheme.typography.titleMedium
                 )
             }
-            OutlinedTextField(
-                value = current.header,
-                onValueChange = { draft = current.copy(header = it) },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(tr("Title")) },
-                singleLine = true
-            )
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = current.body,
-                onValueChange = { draft = current.copy(body = it) },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                label = { Text(tr("Note")) },
-                minLines = 3
-            )
+            AppleCard(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = current.header,
+                        onValueChange = { draft = current.copy(header = it) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        label = { Text(tr("Title")) },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = current.body,
+                        onValueChange = { draft = current.copy(body = it) },
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        label = { Text(tr("Note")) },
+                        minLines = 3
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
             Button(
                 onClick = {
                     onSave(
@@ -102,7 +114,8 @@ fun TodoScreen(
                     )
                     draft = null
                 },
-                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(50),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 enabled = current.header.isNotBlank() || current.body.isNotBlank()
             ) {
                 Text(tr("Save note"))
@@ -113,13 +126,14 @@ fun TodoScreen(
     noteToDelete?.let { note ->
         AlertDialog(
             onDismissRequest = { noteToDelete = null },
+            containerColor = look.solid,
             title = { Text(tr("Delete note?")) },
             text = { Text(tr("This note will be deleted permanently.")) },
             confirmButton = {
                 TextButton(onClick = {
                     onDelete(note)
                     noteToDelete = null
-                }) { Text(tr("Delete")) }
+                }) { Text(tr("Delete"), color = look.danger) }
             },
             dismissButton = {
                 TextButton(onClick = { noteToDelete = null }) { Text(tr("Cancel")) }
@@ -136,8 +150,9 @@ private fun NoteCard(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val look = LocalLook.current
     val decoration = if (note.done) TextDecoration.LineThrough else null
-    Glass(modifier.fillMaxWidth(), radius = 20.dp, onClick = onEdit) {
+    AppleCard(modifier.fillMaxWidth(), radius = 20.dp, onClick = onEdit) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -147,18 +162,20 @@ private fun NoteCard(
                 Text(
                     text = note.header.ifBlank { tr("Untitled note") },
                     style = MaterialTheme.typography.titleMedium,
+                    color = if (note.done) look.label2 else look.text,
                     textDecoration = decoration
                 )
                 if (note.body.isNotBlank()) {
                     Text(
                         text = note.body,
                         style = MaterialTheme.typography.bodyMedium,
+                        color = look.label2,
                         textDecoration = decoration
                     )
                 }
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = tr("Delete note"))
+                Icon(Icons.Default.Delete, contentDescription = tr("Delete note"), tint = look.label2)
             }
         }
     }

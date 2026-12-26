@@ -60,7 +60,10 @@ fun StudyScreen(running: Boolean, studyStart: Long, studyBase: Long, onPause: ()
     val elapsed = studyBase + if (running) ((now - studyStart) / 1000).coerceAtLeast(0) else 0L
     val h = "%02d".format(elapsed / 3600); val m = "%02d".format(elapsed % 3600 / 60); val s = "%02d".format(elapsed % 60)
 
-    Box(Modifier.fillMaxSize().background(Color.Black).displayCutoutPadding().padding(16.dp)) {
+    val look = LocalLook.current
+    val bg = Color.hsv(((look.hue % 360f) + 360f) % 360f, if (look.dark) 0.40f else 0.12f, 0.04f)
+    val barBg = Color.hsv(((look.hue % 360f) + 360f) % 360f, 0.35f, 0.13f)
+    Box(Modifier.fillMaxSize().background(bg).displayCutoutPadding().padding(16.dp)) {
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val paused = if (running) "" else tr("Paused")
@@ -73,12 +76,15 @@ fun StudyScreen(running: Boolean, studyStart: Long, studyBase: Long, onPause: ()
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth().height(52.dp), Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(26.dp)).background(BarColor)
-                    .clickable { if (running) onPause() else onResume() }, contentAlignment = Alignment.Center) {
-                    Text(tr(if (running) "Pause" else "Resume"), color = BarText)
+            Row(Modifier.fillMaxWidth().height(54.dp), Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(27.dp)).background(barBg)
+                        .clickable { if (running) onPause() else onResume() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(tr(if (running) "Pause" else "Resume"), color = Color(0xFFF2F2F7))
                 }
-                HoldToStop(Modifier.weight(1.6f).fillMaxHeight(), onStop)
+                HoldToStop(Modifier.weight(1.6f).fillMaxHeight(), barBg, onStop)
             }
         }
     }
@@ -86,10 +92,10 @@ fun StudyScreen(running: Boolean, studyStart: Long, studyBase: Long, onPause: ()
 
 /** Stop only fires after a full second of holding; the bar fills while you hold, and letting go cancels. */
 @Composable
-private fun HoldToStop(modifier: Modifier, onStop: () -> Unit) {
+private fun HoldToStop(modifier: Modifier, barBg: Color, onStop: () -> Unit) {
     val progress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    Box(modifier.clip(RoundedCornerShape(26.dp)).background(BarColor).pointerInput(Unit) {
+    Box(modifier.clip(RoundedCornerShape(27.dp)).background(barBg).pointerInput(Unit) {
         detectTapGestures(onPress = {
             val job = scope.launch { progress.animateTo(1f, tween(1000, easing = LinearEasing)); onStop() }
             tryAwaitRelease()
@@ -99,7 +105,7 @@ private fun HoldToStop(modifier: Modifier, onStop: () -> Unit) {
         Box(Modifier.fillMaxHeight().fillMaxWidth().graphicsLayer {
             scaleX = progress.value
             transformOrigin = TransformOrigin(0f, 0.5f)
-        }.background(Color(0xFF7A1F1F)).align(Alignment.CenterStart))
-        Text(tr("Hold to stop"), color = BarText)
+        }.background(Color(0xFF9E2A2B)).align(Alignment.CenterStart))
+        Text(tr("Hold to stop"), color = Color(0xFFF2F2F7))
     }
 }

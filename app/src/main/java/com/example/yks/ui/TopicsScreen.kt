@@ -1,7 +1,8 @@
 package com.example.yks.ui
+
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -13,28 +14,82 @@ import com.example.yks.data.Section
 
 private fun Section.doneCount(done: Set<String>) = topics.count { it.id in done }
 
-/** Folder view: one row per subject. Tap a subject (openId) to see its topics as a checklist. */
+/** Inset-grouped folder view: one row per subject. Tap a subject to open its checklist. */
 @Composable
-fun TopicsScreen(sections: List<Section>, done: Set<String>, openId: String?, onOpen: (String) -> Unit, onToggle: (String, Boolean) -> Unit) {
+fun TopicsScreen(
+    sections: List<Section>,
+    done: Set<String>,
+    openId: String?,
+    onOpen: (String) -> Unit,
+    onToggle: (String, Boolean) -> Unit
+) {
+    val look = LocalLook.current
     val open = sections.firstOrNull { it.id == openId }
     val (tyt, ayt) = remember(sections) { sections.partition { !it.name.startsWith("AYT") } }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         if (open == null) {
-            item(key = "tyt-heading", contentType = "heading") { Text("TYT", style = MaterialTheme.typography.titleMedium) }
-            itemsIndexed(tyt, key = { _, s -> s.id }, contentType = { _, _ -> "folder" }) { i, s -> Folder(s, done, i, onOpen) }
-            item(key = "ayt-heading", contentType = "heading") { Text(tr("AYT Sayısal (draft topic list)"), style = MaterialTheme.typography.titleMedium) }
-            itemsIndexed(ayt, key = { _, s -> s.id }, contentType = { _, _ -> "folder" }) { i, s -> Folder(s, done, i + tyt.size, onOpen) }
+            item(key = "tyt-heading", contentType = "heading") { AppleSectionHeader("TYT") }
+            item(key = "tyt-card", contentType = "folder-group") {
+                AppleCard(Modifier.fillMaxWidth().appear(0)) {
+                    tyt.forEachIndexed { i, s ->
+                        if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
+                        FolderRow(s, done, onOpen)
+                    }
+                }
+            }
+            item(key = "ayt-heading", contentType = "heading") {
+                AppleSectionHeader(tr("AYT Sayısal (draft topic list)"))
+            }
+            item(key = "ayt-card", contentType = "folder-group") {
+                AppleCard(Modifier.fillMaxWidth().appear(1)) {
+                    ayt.forEachIndexed { i, s ->
+                        if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
+                        FolderRow(s, done, onOpen)
+                    }
+                }
+            }
         } else {
-            item(key = "topic-progress", contentType = "progress") { Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
-                Text("${open.doneCount(done)} / ${open.topics.size} ${tr("covered")}")
-                AnimBar(if (open.topics.isEmpty()) 0f else open.doneCount(done) / open.topics.size.toFloat(),
-                    Modifier.fillMaxWidth().padding(top = 8.dp))
-            } } }
-            if (open.topics.isEmpty()) item(key = "no-topics", contentType = "empty-state") { Text(tr("No topics listed yet")) }
-            items(open.topics, key = { it.id }, contentType = { "topic" }) { t ->
-                Glass(Modifier.fillMaxWidth(), radius = 18.dp, onClick = { onToggle(t.id, t.id !in done) }) {
-                    Row(Modifier.padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(t.id in done, { onToggle(t.id, it) }); Text(t.name)
+            item(key = "topic-progress", contentType = "progress") {
+                AppleCard(Modifier.fillMaxWidth().appear(0)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            Text(tr("covered").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = look.label2)
+                            Text("${open.doneCount(done)} / ${open.topics.size}", style = MaterialTheme.typography.labelLarge, color = look.accent)
+                        }
+                        AppleProgressBar(
+                            if (open.topics.isEmpty()) 0f else open.doneCount(done) / open.topics.size.toFloat(),
+                            color = look.accent
+                        )
+                    }
+                }
+            }
+            if (open.topics.isEmpty()) {
+                item(key = "no-topics", contentType = "empty-state") {
+                    AppleCard(Modifier.fillMaxWidth()) {
+                        Text(tr("No topics listed yet"), Modifier.padding(16.dp), color = look.label2)
+                    }
+                }
+            } else {
+                item(key = "topics-list", contentType = "topic-list") {
+                    AppleCard(Modifier.fillMaxWidth()) {
+                        open.topics.forEachIndexed { i, t ->
+                            if (i > 0) AppleDivider(Modifier.padding(start = 52.dp))
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggle(t.id, t.id !in done) }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(checked = t.id in done, onCheckedChange = { onToggle(t.id, it) })
+                                Text(t.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                            }
+                        }
                     }
                 }
             }
@@ -42,15 +97,27 @@ fun TopicsScreen(sections: List<Section>, done: Set<String>, openId: String?, on
     }
 }
 
-@Composable private fun Folder(s: Section, done: Set<String>, index: Int, onOpen: (String) -> Unit) {
+@Composable
+private fun FolderRow(s: Section, done: Set<String>, onOpen: (String) -> Unit) {
+    val look = LocalLook.current
     val n = s.doneCount(done)
-    Glass(Modifier.fillMaxWidth().appear(index), onClick = { onOpen(s.id) }) {
-        Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable { onOpen(s.id) }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(s.name, style = MaterialTheme.typography.titleMedium)
-                AnimBar(if (s.topics.isEmpty()) 0f else n / s.topics.size.toFloat(), Modifier.fillMaxWidth().padding(top = 8.dp, end = 16.dp))
+                Text("$n/${s.topics.size}  ›", style = MaterialTheme.typography.labelMedium, color = look.label2)
             }
-            Text("$n/${s.topics.size}  ›")
+            AppleProgressBar(
+                if (s.topics.isEmpty()) 0f else n / s.topics.size.toFloat(),
+                height = 6.dp,
+                color = look.accent
+            )
         }
     }
 }

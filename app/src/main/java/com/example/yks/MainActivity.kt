@@ -99,7 +99,14 @@ private fun App(vm: AppViewModel) {
 
     BackHandler(enabled = vm.tab != Tab.STATS || vm.openDate != null || vm.showLogged) { vm.back() }
 
-    AppTheme(vm.hue, vm.dark, vm.lang) {
+    AppTheme(
+        hue = vm.hue,
+        dark = vm.dark,
+        lang = vm.lang,
+        bgHue = vm.bgHue,
+        bgTint = vm.bgTint,
+        glassOpacity = vm.glassOpacity
+    ) {
         Shell(vm.title, vm.canGoBack, { vm.back() },
             vm.tab, { vm.selectTab(it) },
             Screen(vm.tab, vm.openDate, vm.openTopicKey, vm.inLogged),
@@ -143,6 +150,11 @@ private fun App(vm: AppViewModel) {
                 Tab.SETTINGS -> SettingsScreen(
                     mode = vm.exam.mode, onMode = { vm.changeMode(it) },
                     hue = vm.hue, onHue = { vm.updateHue(it) },
+                    bgHue = vm.bgHue, onBgHue = { vm.updateBgHue(it) },
+                    bgTint = vm.bgTint, onBgTint = { vm.updateBgTint(it) },
+                    glassOpacity = vm.glassOpacity, onGlassOpacity = { vm.updateGlassOpacity(it) },
+                    onPreset = { vm.applyColorPreset(it) },
+                    onResetColors = { vm.resetColors() },
                     dark = vm.dark, onDark = { vm.updateDark(it) },
                     lang = vm.lang, onLang = { vm.updateLang(it) },
                     cur = vm.cur, onCur = { vm.updateCur(it) },
@@ -405,7 +417,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                 Modifier.offset(x = backdrop.contentOffset.dp, y = backdrop.contentOffset.dp)
                     .requiredSize(backdrop.circleSize.dp),
                 radius = (backdrop.circleSize / 2f).dp,
-                solid = true
+                solid = false
             ) {}
             tabs.forEachIndexed { index, item ->
                 RadialItem(
@@ -421,7 +433,7 @@ private fun PhoneRadialMenu(tab: Tab, onTab: (Tab) -> Unit) {
                     y = (wheelCenter - hubSize / 2f).dp
                 ).size(hubSize.dp),
                 radius = (hubSize / 2f).dp,
-                solid = true
+                solid = false
             ) {
                 Crossfade(focused, Modifier.fillMaxSize(), tween(160, easing = FastOutSlowInEasing), label = "hub") { item ->
                     Column(

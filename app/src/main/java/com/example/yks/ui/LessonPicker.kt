@@ -1,6 +1,7 @@
 package com.example.yks.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,33 +20,34 @@ fun lessonText(lesson: String): String = if (LocalLang.current == Lang.EN) LESSO
  */
 @Composable
 fun LessonPickerDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    val look = LocalLook.current
     var group by remember { mutableStateOf<String?>(null) }   // null = first step; "TYT" / "AYT" / "EXAM" once chosen
     val lessons = when (group) { "TYT" -> TYT_LESSONS; "AYT" -> AYT_LESSONS; else -> emptyList() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = LocalLook.current.solid,
+        containerColor = look.solid,
         title = {
             Text(when (group) {
                 null -> tr("What are you studying?")
                 "EXAM" -> "${tr("Exam")} · ${tr("Which exam?")}"
                 else -> "$group · ${tr("Choose a lesson")}"
-            })
+            }, style = MaterialTheme.typography.titleMedium)
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (group) {
                     null -> {
-                        Button({ group = "TYT" }, Modifier.fillMaxWidth()) { Text("TYT") }
-                        Button({ group = "AYT" }, Modifier.fillMaxWidth()) { Text("AYT") }
-                        Button({ group = "EXAM" }, Modifier.fillMaxWidth()) { Text(tr("Exam")) }
-                        Button({ onPick(LESSON_PARAGRAPH) }, Modifier.fillMaxWidth()) { Text(tr("Paragraph")) }
+                        FilledTonalButton({ group = "TYT" }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text("TYT") }
+                        FilledTonalButton({ group = "AYT" }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text("AYT") }
+                        FilledTonalButton({ group = "EXAM" }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text(tr("Exam")) }
+                        FilledTonalButton({ onPick(LESSON_PARAGRAPH) }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text(tr("Paragraph")) }
                     }
                     "EXAM" -> {
-                        Button({ onPick("$LESSON_EXAM|TYT") }, Modifier.fillMaxWidth()) { Text("TYT") }
-                        Button({ onPick("$LESSON_EXAM|AYT") }, Modifier.fillMaxWidth()) { Text("AYT") }
+                        FilledTonalButton({ onPick("$LESSON_EXAM|TYT") }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text("TYT") }
+                        FilledTonalButton({ onPick("$LESSON_EXAM|AYT") }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text("AYT") }
                     }
                     else -> lessons.forEach { lesson ->
-                        Button({ onPick("$group|$lesson") }, Modifier.fillMaxWidth()) { Text(lessonText(lesson)) }
+                        FilledTonalButton({ onPick("$group|$lesson") }, Modifier.fillMaxWidth(), shape = RoundedCornerShape(50)) { Text(lessonText(lesson)) }
                     }
                 }
             }

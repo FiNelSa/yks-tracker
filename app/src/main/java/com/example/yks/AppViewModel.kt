@@ -70,7 +70,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val aytOrder = listOf("amath", "aphy", "achem", "abio")
     private val dao: ExamDao get() = db.dao()
 
-    var hue by mutableStateOf(prefs.getFloat("hue", 210f)); private set
+    var hue by mutableStateOf(prefs.getFloat("hue", 211f)); private set
+    var bgHue by mutableStateOf(prefs.getFloat("bgHue", 224f)); private set
+    var bgTint by mutableStateOf(prefs.getFloat("bgTint", 0.48f)); private set
+    var glassOpacity by mutableStateOf(prefs.getFloat("glassOpacity", 0.55f)); private set
     var dark by mutableStateOf(prefs.getBoolean("dark", false)); private set
     var lang by mutableStateOf(Lang.valueOf(prefs.getString("lang", "EN")!!)); private set
     var cur by mutableStateOf(prefs.getString("cur", "maarif")!!); private set   // "maarif" or "classic"
@@ -359,6 +362,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun stopStudy() { commitStretch(); studyActive = false; studyStart = 0L; studyBase = 0L; saveStudy() }
 
     fun updateHue(v: Float) { hue = v; prefs.edit { putFloat("hue", v) } }
+    fun updateBgHue(v: Float) { bgHue = v; prefs.edit { putFloat("bgHue", v) } }
+    fun updateBgTint(v: Float) { bgTint = v.coerceIn(0f, 1f); prefs.edit { putFloat("bgTint", bgTint) } }
+    fun updateGlassOpacity(v: Float) { glassOpacity = v.coerceIn(0f, 1f); prefs.edit { putFloat("glassOpacity", glassOpacity) } }
+    fun applyColorPreset(preset: com.example.yks.ui.ColorPreset) {
+        hue = preset.accentHue
+        bgHue = preset.bgHue
+        bgTint = preset.bgTint
+        prefs.edit {
+            putFloat("hue", hue)
+            putFloat("bgHue", bgHue)
+            putFloat("bgTint", bgTint)
+        }
+    }
+    fun resetColors() {
+        hue = 211f; bgHue = 224f; bgTint = 0.48f; glassOpacity = 0.55f
+        prefs.edit {
+            putFloat("hue", hue)
+            putFloat("bgHue", bgHue)
+            putFloat("bgTint", bgTint)
+            putFloat("glassOpacity", glassOpacity)
+        }
+    }
     fun updateDark(v: Boolean) { dark = v; prefs.edit { putBoolean("dark", v) } }
     fun updateLang(v: Lang) { lang = v; prefs.edit { putString("lang", v.name) } }
     fun updateCur(v: String) { cur = v; openTopicKey = null; prefs.edit { putString("cur", v) } }

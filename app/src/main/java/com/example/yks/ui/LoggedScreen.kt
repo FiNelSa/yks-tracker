@@ -69,10 +69,18 @@ fun LoggedScreen(
         onError = { photoError = true }
     )
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (rows.isEmpty()) item(key = "empty-state", contentType = "empty-state") { Text(tr("No logged questions.")) }
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (rows.isEmpty()) item(key = "empty-state", contentType = "empty-state") {
+            AppleCard(Modifier.fillMaxWidth()) {
+                Text(tr("No logged questions."), Modifier.padding(16.dp), color = LocalLook.current.label2)
+            }
+        }
         itemsIndexed(rows, key = { _, r -> r.id }, contentType = { _, _ -> "logged-question" }) { i, r ->
-            Glass(Modifier.fillMaxWidth().animateItem().appear(i), radius = 20.dp) {
+            AppleCard(Modifier.fillMaxWidth().animateItem().appear(i), radius = 20.dp) {
                 Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically) {
                     LoggedPhotoThumb(r) {

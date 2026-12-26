@@ -66,63 +66,90 @@ fun StatsScreen(
             .entries.sortedByDescending { it.value }.take(4)
     }
 
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val look = LocalLook.current
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item(key = "overview-pulse", contentType = "overview-pulse") {
             val studyMins = (todayStudySeconds / 60L).toInt()
-            Glass(Modifier.fillMaxWidth().appear(0)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppleCard(Modifier.fillMaxWidth().appear(0)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                         Column {
-                            Text(tr("YKS countdown"), style = MaterialTheme.typography.labelLarge)
+                            Text(tr("YKS countdown"), style = MaterialTheme.typography.labelMedium, color = look.label2)
                             Text("$daysToYks ${tr("days left")}", style = MaterialTheme.typography.titleLarge)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text(tr("Streak"), style = MaterialTheme.typography.labelLarge)
-                            Text("$streakDays ${tr("days")}", style = MaterialTheme.typography.titleLarge)
+                            Text(tr("Streak"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+                            Text("$streakDays ${tr("days")}", style = MaterialTheme.typography.titleLarge, color = look.accent)
                         }
                     }
-                    Text("${tr("Today's study")}: $studyMins / $dailyStudyMinutesGoal ${tr("min")}", style = MaterialTheme.typography.bodySmall)
-                    LinearProgressIndicator(
-                        progress = { (studyMins.toFloat() / dailyStudyMinutesGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Text("${tr("Today's questions")}: $todaySolved / $dailyQuestionGoal", style = MaterialTheme.typography.bodySmall)
-                    LinearProgressIndicator(
-                        progress = { (todaySolved.toFloat() / dailyQuestionGoal.coerceAtLeast(1)).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    AppleDivider()
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            Text(tr("Today's study"), style = MaterialTheme.typography.bodySmall, color = look.label2)
+                            Text("$studyMins / $dailyStudyMinutesGoal ${tr("min")}", style = MaterialTheme.typography.labelMedium)
+                        }
+                        AppleProgressBar(studyMins.toFloat() / dailyStudyMinutesGoal.coerceAtLeast(1), color = look.accent)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                            Text(tr("Today's questions"), style = MaterialTheme.typography.bodySmall, color = look.label2)
+                            Text("$todaySolved / $dailyQuestionGoal", style = MaterialTheme.typography.labelMedium)
+                        }
+                        AppleProgressBar(todaySolved.toFloat() / dailyQuestionGoal.coerceAtLeast(1), color = look.accent2)
+                    }
                 }
             }
         }
         if (exams.isEmpty()) {
-            item(key = "empty-state", contentType = "empty-state") { Text(tr("No exams yet. Open Add Exam and go through your first mock.")) }
+            item(key = "empty-state", contentType = "empty-state") {
+                AppleCard(Modifier.fillMaxWidth()) {
+                    Text(
+                        tr("No exams yet. Open Add Exam and go through your first mock."),
+                        Modifier.padding(16.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = look.label2
+                    )
+                }
+            }
             return@LazyColumn
         }
         item(key = "summary", contentType = "summary") {
-            Glass(Modifier.fillMaxWidth().appear(1)) { Column(Modifier.padding(16.dp)) {
-                Text(tr("Latest net"), style = MaterialTheme.typography.labelLarge)
-                CountUp(exams.first().netScore)
-                Text("${tr("Best")} ${f(exams.maxOf { it.netScore })} · ${tr("Average")} ${f(exams.map { it.netScore }.average())} · ${exams.size} ${tr("exams")}")
-            } }
+            AppleCard(Modifier.fillMaxWidth().appear(1)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(tr("Latest net"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+                    CountUp(exams.first().netScore)
+                    Text(
+                        "${tr("Best")} ${f(exams.maxOf { it.netScore })} · ${tr("Average")} ${f(exams.map { it.netScore }.average())} · ${exams.size} ${tr("exams")}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = look.label2
+                    )
+                }
+            }
         }
         if (topReasons.isNotEmpty() || topTopics.isNotEmpty()) {
             item(key = "mistake-insights", contentType = "mistake-insights") {
-                Glass(Modifier.fillMaxWidth().appear(1)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(tr("Mistake breakdown"), style = MaterialTheme.typography.titleMedium)
-                        topReasons.forEach { (reason, count) ->
+                AppleSectionHeader(tr("Mistake breakdown"))
+                AppleCard(Modifier.fillMaxWidth().appear(1)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        topReasons.forEachIndexed { idx, (reason, count) ->
+                            if (idx > 0) AppleDivider()
                             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                Text(tr(reason))
-                                Text("$count")
+                                Text(tr(reason), style = MaterialTheme.typography.bodyMedium)
+                                Text("$count", style = MaterialTheme.typography.labelLarge, color = look.accent)
                             }
                         }
                         if (topTopics.isNotEmpty()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(tr("Weakest topics"), style = MaterialTheme.typography.labelLarge)
-                            topTopics.forEach { (topic, count) ->
+                            AppleDivider()
+                            Text(tr("Weakest topics"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+                            topTopics.forEachIndexed { idx, (topic, count) ->
+                                if (idx > 0) AppleDivider()
                                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                                    Text(topic, modifier = Modifier.weight(1f))
-                                    Text("$count")
+                                    Text(topic, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                    Text("$count", style = MaterialTheme.typography.labelLarge, color = look.accent2)
                                 }
                             }
                         }
@@ -131,20 +158,35 @@ fun StatsScreen(
             }
         }
         item(key = "weakest-heading", contentType = "heading") {
-            Text(tr("Where you lose the most net"), style = MaterialTheme.typography.titleMedium)
-            Text(tr("A wrong costs 1.25, a blank costs 1.0"), style = MaterialTheme.typography.bodySmall)
+            AppleSectionHeader(tr("Where you lose the most net"))
+            Text(tr("A wrong costs 1.25, a blank costs 1.0"), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodySmall, color = look.label2)
         }
-        items(items = weakest, key = { stat: SectionStat -> stat.name }, contentType = { _: SectionStat -> "weakest-section" }) { s -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(s.name); Text("-${f(s.lost)}  (${s.wrong}${tr("w")} · ${s.blank}${tr("b")})")
-        } }
-        item(key = "exams-heading", contentType = "heading") { Text(tr("Exams"), style = MaterialTheme.typography.titleMedium) }
+        item(key = "weakest-card", contentType = "weakest-card") {
+            AppleCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    weakest.forEachIndexed { idx, s ->
+                        if (idx > 0) AppleDivider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.SpaceBetween) {
+                            Text(s.name, style = MaterialTheme.typography.bodyMedium)
+                            Text("-${f(s.lost)}  (${s.wrong}${tr("w")} · ${s.blank}${tr("b")})", style = MaterialTheme.typography.labelMedium, color = look.danger)
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "exams-heading", contentType = "heading") { AppleSectionHeader(tr("Exams")) }
         itemsIndexed(exams, key = { _, e -> e.id }, contentType = { _, _ -> "exam" }) { i, e ->
-            Glass(Modifier.fillMaxWidth().appear(i + 1), onClick = { onOpen(e) }) {
-                Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp).fillMaxWidth(),
-                    Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text(e.label); Text(examDay(e.date), style = MaterialTheme.typography.bodySmall) }
-                    Text(f(e.netScore), style = MaterialTheme.typography.titleMedium)
-                    IconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, "Delete exam") }
+            AppleCard(Modifier.fillMaxWidth().appear(i + 1), onClick = { onOpen(e) }) {
+                Row(
+                    Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 6.dp).fillMaxWidth(),
+                    Arrangement.SpaceBetween, Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(e.label, style = MaterialTheme.typography.titleMedium)
+                        Text(examDay(e.date), style = MaterialTheme.typography.bodySmall, color = look.label2)
+                    }
+                    Text(f(e.netScore), style = MaterialTheme.typography.titleMedium, color = look.accent)
+                    IconButton({ onDelete(e) }) { Icon(Icons.Default.Delete, "Delete exam", tint = look.label2) }
                 }
             }
         }
@@ -153,20 +195,38 @@ fun StatsScreen(
 
 @Composable
 fun ExamDetailScreen(e: ExamStat, onDelete: (ExamStat) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val look = LocalLook.current
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         item(key = "summary", contentType = "summary") {
-            Glass(Modifier.fillMaxWidth().appear(0)) { Column(Modifier.padding(16.dp)) {
-                Text(examDay(e.date), style = MaterialTheme.typography.labelLarge)
-                CountUp(e.netScore, prefix = tr("Net") + " ")
-                Text("${e.correct} ${tr("correct")} · ${e.wrong} ${tr("wrong")} · ${e.blank} ${tr("blank")}")
-            } }
+            AppleCard(Modifier.fillMaxWidth().appear(0)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(examDay(e.date), style = MaterialTheme.typography.labelMedium, color = look.label2)
+                    CountUp(e.netScore, prefix = tr("Net") + " ")
+                    Text("${e.correct} ${tr("correct")} · ${e.wrong} ${tr("wrong")} · ${e.blank} ${tr("blank")}", style = MaterialTheme.typography.bodySmall, color = look.label2)
+                }
+            }
         }
-        item(key = "section-heading", contentType = "heading") { Spacer(Modifier.height(4.dp)); Cols(tr("Section"), tr("C"), tr("W"), tr("B"), tr("Net"), bold = true) }
-        itemsIndexed(e.sections, key = { _, s -> s.name }, contentType = { _, _ -> "section" }) { i, s -> Box(Modifier.appear(i + 1)) { Cols(s.name, "${s.correct}", "${s.wrong}", "${s.blank}", f(s.netScore)) } }
+        item(key = "sections-card", contentType = "sections-card") {
+            AppleCard(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Cols(tr("Section"), tr("C"), tr("W"), tr("B"), tr("Net"), bold = true)
+                    e.sections.forEach { s ->
+                        AppleDivider(Modifier.padding(vertical = 8.dp))
+                        Cols(s.name, "${s.correct}", "${s.wrong}", "${s.blank}", f(s.netScore))
+                    }
+                }
+            }
+        }
         item(key = "delete-exam", contentType = "actions") {
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(4.dp))
             OutlinedButton({ onDelete(e) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text(tr("Delete this exam"))
+                Icon(Icons.Default.Delete, null, tint = look.danger)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Delete this exam"), color = look.danger)
             }
         }
     }

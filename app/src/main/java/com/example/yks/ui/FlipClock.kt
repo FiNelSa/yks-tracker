@@ -53,13 +53,18 @@ private class Face(val digitSp: TextUnit, val labelSp: TextUnit, val topLeft: St
 
 @Composable
 private fun CardFace(value: String, f: Face) {
-    Box(Modifier.fillMaxSize().background(CardColor)) {
-        Text(value, Modifier.align(Alignment.Center), color = DigitColor, fontSize = f.digitSp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+    val look = LocalLook.current
+    val hueNorm = ((look.hue % 360f) + 360f) % 360f
+    val cardTint = Color.hsv(hueNorm, if (look.bgTint < 0.12f) 0.08f else 0.36f, if (look.dark) 0.11f else 0.14f)
+    val digitTint = Color.hsv(hueNorm, if (look.bgTint < 0.12f) 0.03f else 0.08f, 0.96f)
+    val labelTint = look.accent.copy(alpha = 0.80f)
+    Box(Modifier.fillMaxSize().background(cardTint)) {
+        Text(value, Modifier.align(Alignment.Center), color = digitTint, fontSize = f.digitSp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         val pad = 18.dp
-        Text(f.topLeft, Modifier.align(Alignment.TopStart).padding(pad), color = LabelColor, fontSize = f.labelSp)
-        Text(f.topRight, Modifier.align(Alignment.TopEnd).padding(pad), color = LabelColor, fontSize = f.labelSp)
-        Text(f.bottomLeft, Modifier.align(Alignment.BottomStart).padding(pad), color = LabelColor, fontSize = f.labelSp)
-        Text(f.bottomRight, Modifier.align(Alignment.BottomEnd).padding(pad), color = Color.White, fontSize = f.labelSp * 1.15f)
+        Text(f.topLeft, Modifier.align(Alignment.TopStart).padding(pad), color = labelTint, fontSize = f.labelSp)
+        Text(f.topRight, Modifier.align(Alignment.TopEnd).padding(pad), color = labelTint, fontSize = f.labelSp)
+        Text(f.bottomLeft, Modifier.align(Alignment.BottomStart).padding(pad), color = labelTint, fontSize = f.labelSp)
+        Text(f.bottomRight, Modifier.align(Alignment.BottomEnd).padding(pad), color = digitTint, fontSize = f.labelSp * 1.15f)
     }
 }
 
@@ -121,11 +126,11 @@ fun ClockScreen(use24h: Boolean, todaySeconds: Long, daysToYks: Long = 0L, onSta
                     topRight = z.format(weekdayFormatter), bottomRight = "%02d".format(z.second))
             }
             Spacer(Modifier.height(20.dp))
-            Button(onStart, Modifier.height(52.dp)) { Text(tr("Start studying")) }
+            Button(onStart, Modifier.height(52.dp), shape = RoundedCornerShape(50)) { Text(tr("Start studying")) }
             Spacer(Modifier.height(8.dp))
             Text("${tr("Today")}: ${durText(todaySeconds)}", style = MaterialTheme.typography.bodyMedium)
             if (daysToYks > 0L) {
-                Text("${tr("YKS countdown")}: $daysToYks ${tr("days left")}", style = MaterialTheme.typography.bodySmall)
+                Text("${tr("YKS countdown")}: $daysToYks ${tr("days left")}", style = MaterialTheme.typography.bodySmall, color = LocalLook.current.label2)
             }
         }
     }

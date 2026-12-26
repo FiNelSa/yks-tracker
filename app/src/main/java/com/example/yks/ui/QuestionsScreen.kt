@@ -1,8 +1,10 @@
 package com.example.yks.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -11,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -28,28 +31,54 @@ fun solvedPerDay(rows: List<SolvedQuestion>): Map<LocalDate, Map<String, Int>> =
     rows.filter { it.count > 0 }.groupBy { LocalDate.ofEpochDay(it.day) }
         .mapValues { (_, dayRows) -> dayRows.associate { it.lesson to it.count } }
 
-/** Daily solved-question tracker: one row per lesson (like Topics folders) with its total; tap to enter a day's count. */
+/** Inset-grouped daily solved-question tracker. */
 @Composable
 fun QuestionsScreen(solved: List<SolvedQuestion>, onSet: (Long, String, Int) -> Unit) {
+    val look = LocalLook.current
     var editing by remember { mutableStateOf<String?>(null) }
     val totals = remember(solved) { solvedTotals(solved) }
     val tytKeys = remember { TYT_LESSONS.map { "TYT|$it" } }
     val aytKeys = remember { AYT_LESSONS.map { "AYT|$it" } }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item(key = "hint", contentType = "heading") { Text(tr("Tap a lesson to log solved questions"), style = MaterialTheme.typography.bodySmall) }
-        item(key = "tyt-heading", contentType = "heading") { Text("TYT", style = MaterialTheme.typography.titleMedium) }
-        itemsIndexed(tytKeys, key = { _, k -> k }, contentType = { _, _ -> "lesson" }) { i, key ->
-            LessonRow(key, totals[key] ?: 0, i) { editing = key }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item(key = "hint", contentType = "heading") {
+            Text(
+                tr("Tap a lesson to log solved questions"),
+                Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = look.label2
+            )
         }
-        item(key = "ayt-heading", contentType = "heading") { Text("AYT", style = MaterialTheme.typography.titleMedium) }
-        itemsIndexed(aytKeys, key = { _, k -> k }, contentType = { _, _ -> "lesson" }) { i, key ->
-            LessonRow(key, totals[key] ?: 0, tytKeys.size + i) { editing = key }
+        item(key = "tyt-heading", contentType = "heading") { AppleSectionHeader("TYT") }
+        item(key = "tyt-group", contentType = "lesson-group") {
+            AppleCard(Modifier.fillMaxWidth().appear(0)) {
+                tytKeys.forEachIndexed { i, key ->
+                    if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
+                    LessonRow(key, totals[key] ?: 0) { editing = key }
+                }
+            }
         }
-        item(key = "other-heading", contentType = "heading") { Text(tr("Other"), style = MaterialTheme.typography.titleMedium) }
-        item(key = "paragraph", contentType = "lesson") {
-            LessonRow(LESSON_PARAGRAPH, totals[LESSON_PARAGRAPH] ?: 0, tytKeys.size + aytKeys.size) { editing = LESSON_PARAGRAPH }
+        item(key = "ayt-heading", contentType = "heading") { AppleSectionHeader("AYT") }
+        item(key = "ayt-group", contentType = "lesson-group") {
+            AppleCard(Modifier.fillMaxWidth().appear(1)) {
+                aytKeys.forEachIndexed { i, key ->
+                    if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
+                    LessonRow(key, totals[key] ?: 0) { editing = key }
+                }
+            }
+        }
+        item(key = "other-heading", contentType = "heading") { AppleSectionHeader(tr("Other")) }
+        item(key = "other-group", contentType = "lesson-group") {
+            AppleCard(Modifier.fillMaxWidth().appear(2)) {
+                LessonRow(LESSON_PARAGRAPH, totals[LESSON_PARAGRAPH] ?: 0) { editing = LESSON_PARAGRAPH }
+            }
         }
     }
+
     editing?.let { key ->
         SolvedDialog(key, solved, onSave = { day, lesson, count ->
             onSet(day, lesson, count)
@@ -58,19 +87,35 @@ fun QuestionsScreen(solved: List<SolvedQuestion>, onSet: (Long, String, Int) -> 
     }
 }
 
-@Composable private fun LessonRow(lesson: String, total: Int, index: Int, onOpen: () -> Unit) {
-    Glass(Modifier.fillMaxWidth().appear(index), onClick = onOpen) {
-        Row(Modifier.padding(16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(lessonLabel(lesson), style = MaterialTheme.typography.titleMedium)
-                Text("$total ${tr("questions")}", style = MaterialTheme.typography.bodySmall)
+@Composable
+private fun LessonRow(lesson: String, total: Int, onOpen: () -> Unit) {
+    val look = LocalLook.current
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onOpen)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        Arrangement.SpaceBetween,
+        Alignment.CenterVertically
+    ) {
+        Text(lessonLabel(lesson), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(look.fill)
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text("$total ${tr("questions")}", style = MaterialTheme.typography.labelMedium, color = if (total > 0) look.accent else look.label2)
             }
-            Text("›")
+            Text("›", color = look.label2, style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
-@Composable private fun SolvedDialog(lesson: String, solved: List<SolvedQuestion>, onSave: (Long, String, Int) -> Unit, onDismiss: () -> Unit) {
+@Composable
+private fun SolvedDialog(lesson: String, solved: List<SolvedQuestion>, onSave: (Long, String, Int) -> Unit, onDismiss: () -> Unit) {
+    val look = LocalLook.current
     val today = remember { LocalDate.now() }
     var day by remember { mutableStateOf(today) }
     val existing = solved.firstOrNull { it.day == day.toEpochDay() && it.lesson == lesson }?.count ?: 0
@@ -79,18 +124,20 @@ fun QuestionsScreen(solved: List<SolvedQuestion>, onSet: (Long, String, Int) -> 
     val formatter = remember(locale) { DateTimeFormatter.ofPattern("d MMMM yyyy, EEEE", locale) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = LocalLook.current.solid,
+        containerColor = look.solid,
         title = { Text(lessonLabel(lesson)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ day = day.minusDays(1) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-                    Text(if (day == today) tr("Today") else day.format(formatter), Modifier.weight(1f), textAlign = TextAlign.Center)
-                    IconButton({ day = day.plusDays(1) }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }
+                    IconButton({ day = day.minusDays(1) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = look.accent) }
+                    Text(if (day == today) tr("Today") else day.format(formatter), Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+                    IconButton({ day = day.plusDays(1) }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = look.accent) }
                 }
                 OutlinedTextField(
                     text, { v -> text = v.filter { it.isDigit() }.take(5) },
-                    Modifier.fillMaxWidth(), singleLine = true,
+                    Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     label = { Text(tr("Questions solved")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )

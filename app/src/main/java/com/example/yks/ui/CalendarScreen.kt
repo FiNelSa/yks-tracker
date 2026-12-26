@@ -94,14 +94,23 @@ fun CalendarScreen(study: Map<LocalDate, Long>, lessons: Map<LocalDate, Map<Stri
     var month by remember { mutableStateOf(YearMonth.now()) }
     var selected by remember { mutableStateOf(LocalDate.now()) }
     if (LocalWide.current) {
-        Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState())) { MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale) }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale) }
+        Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1.5f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp)) {
+                MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale)
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 24.dp)) {
+                DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale)
+            }
         }
     } else {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Spacer(Modifier.height(4.dp))
             MonthPanel(month, { month = it }, selected, { selected = it }, study, questions, exams, locale)
             DayPanel(selected, study[selected] ?: 0L, lessons[selected].orEmpty(), questions[selected].orEmpty(), exams[selected].orEmpty(), locale)
+            Spacer(Modifier.height(104.dp))
         }
     }
 }
@@ -113,32 +122,44 @@ private fun MonthPanel(month: YearMonth, onMonth: (YearMonth) -> Unit, selected:
     val days = month.lengthOfMonth(); val rows = (offset + days + 6) / 7
     val today = LocalDate.now()
     val total = remember(study, month) { study.filterKeys { YearMonth.from(it) == month }.values.sum() }
-    Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(12.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            IconButton({ onMonth(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("${month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.uppercase(locale) }} ${month.year}",
-                    style = MaterialTheme.typography.titleMedium)
-                Text("${tr("Study time")}: ${durText(total)}", style = MaterialTheme.typography.bodySmall)
+    val look = LocalLook.current
+    AppleCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                IconButton({ onMonth(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = look.accent) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        "${month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale).replaceFirstChar { it.uppercase(locale) }} ${month.year}",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text("${tr("Study time")}: ${durText(total)}", style = MaterialTheme.typography.bodySmall, color = look.label2)
+                }
+                IconButton({ onMonth(month.plusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, null, tint = look.accent) }
             }
-            IconButton({ onMonth(month.plusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.ArrowForward, null) }
-        }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            DayOfWeek.values().forEach { d -> Text(d.getDisplayName(TextStyle.SHORT, locale), Modifier.weight(1f),
-                textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) }
-        }
-        repeat(rows) { r ->
-            Row(Modifier.fillMaxWidth()) {
-                repeat(7) { c ->
-                    val n = r * 7 + c - offset + 1
-                    if (n in 1..days) {
-                        val date = month.atDay(n)
-                        DayCell(date, study[date] ?: 0L, questions[date]?.values?.sum() ?: 0, exams[date]?.size ?: 0, date == selected, date == today, { onSelect(date) }, Modifier.weight(1f))
-                    } else Spacer(Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 2.dp)) {
+                DayOfWeek.values().forEach { d ->
+                    Text(
+                        d.getDisplayName(TextStyle.SHORT, locale).uppercase(locale),
+                        Modifier.weight(1f),
+                        textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = look.label2
+                    )
+                }
+            }
+            repeat(rows) { r ->
+                Row(Modifier.fillMaxWidth()) {
+                    repeat(7) { c ->
+                        val n = r * 7 + c - offset + 1
+                        if (n in 1..days) {
+                            val date = month.atDay(n)
+                            DayCell(date, study[date] ?: 0L, questions[date]?.values?.sum() ?: 0, exams[date]?.size ?: 0, date == selected, date == today, { onSelect(date) }, Modifier.weight(1f))
+                        } else Spacer(Modifier.weight(1f))
+                    }
                 }
             }
         }
-    } }
+    }
 }
 
 @Composable
@@ -159,21 +180,46 @@ private fun DayCell(date: LocalDate, secs: Long, questionCount: Int, examCount: 
 
 @Composable
 private fun DayPanel(day: LocalDate, secs: Long, lessonSecs: Map<String, Long>, solved: Map<String, Int>, dayExams: List<ExamStat>, locale: Locale) {
+    val look = LocalLook.current
     val dayFormatter = remember(locale) { DateTimeFormatter.ofPattern("EEEE, d MMMM", locale) }
-    Glass(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(day.format(dayFormatter), style = MaterialTheme.typography.titleMedium)
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(tr("Study time")); Text(durText(secs), style = MaterialTheme.typography.titleMedium) }
-        val byLesson = lessonSecs.entries.filter { it.value >= 60 }.sortedByDescending { it.value }
-        if (byLesson.isNotEmpty()) {
-            Text(tr("By lesson"), style = MaterialTheme.typography.labelLarge)
-            byLesson.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(lessonLabel(e.key)); Text(durText(e.value)) } }
+    AppleCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(day.format(dayFormatter), style = MaterialTheme.typography.titleMedium)
+            AppleDivider()
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Text(tr("Study time"), color = look.label2)
+                Text(durText(secs), style = MaterialTheme.typography.titleMedium, color = look.accent)
+            }
+            val byLesson = lessonSecs.entries.filter { it.value >= 60 }.sortedByDescending { it.value }
+            if (byLesson.isNotEmpty()) {
+                AppleDivider()
+                Text(tr("By lesson"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+                byLesson.forEach { e ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                        Text(lessonLabel(e.key), style = MaterialTheme.typography.bodyMedium)
+                        Text(durText(e.value), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+            AppleDivider()
+            Text(tr("Solved questions"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+            val solvedByLesson = solved.entries.filter { it.value > 0 }.sortedByDescending { it.value }
+            if (solvedByLesson.isEmpty()) Text(tr("No questions solved on this day"), style = MaterialTheme.typography.bodySmall, color = look.label2)
+            solvedByLesson.forEach { e ->
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text(lessonLabel(e.key), style = MaterialTheme.typography.bodyMedium)
+                    Text("${e.value}", style = MaterialTheme.typography.labelMedium, color = look.accent)
+                }
+            }
+            AppleDivider()
+            Text(tr("Exams"), style = MaterialTheme.typography.labelMedium, color = look.label2)
+            if (dayExams.isEmpty()) Text(tr("No exams on this day"), style = MaterialTheme.typography.bodySmall, color = look.label2)
+            dayExams.forEach { e ->
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    Text(e.label, style = MaterialTheme.typography.bodyMedium)
+                    Text("${tr("Net")} ${"%.2f".format(e.netScore)}", style = MaterialTheme.typography.labelMedium, color = look.accent2)
+                }
+            }
         }
-        Text(tr("Solved questions"), style = MaterialTheme.typography.labelLarge)
-        val solvedByLesson = solved.entries.filter { it.value > 0 }.sortedByDescending { it.value }
-        if (solvedByLesson.isEmpty()) Text(tr("No questions solved on this day"), style = MaterialTheme.typography.bodySmall)
-        solvedByLesson.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(lessonLabel(e.key)); Text("${e.value}") } }
-        Text(tr("Exams"), style = MaterialTheme.typography.labelLarge)
-        if (dayExams.isEmpty()) Text(tr("No exams on this day"), style = MaterialTheme.typography.bodySmall)
-        dayExams.forEach { e -> Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(e.label); Text("${tr("Net")} ${"%.2f".format(e.netScore)}") } }
-    } }
+    }
 }

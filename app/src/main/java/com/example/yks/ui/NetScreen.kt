@@ -2,6 +2,7 @@ package com.example.yks.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -38,9 +39,9 @@ fun NetScreen() {
 }
 
 @Composable
-private fun Subjects() = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Subjects() = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     DERSLER.forEachIndexed { i, ders ->
-        if (i == 0 || i == 4) Text(if (i == 0) "TYT" else "AYT", color = LocalLook.current.accent, fontWeight = FontWeight.Bold)
+        if (i == 0 || i == 4) AppleSectionHeader(if (i == 0) "TYT" else "AYT")
         SubjectCard(i, ders)
     }
 }
@@ -48,21 +49,21 @@ private fun Subjects() = Column(verticalArrangement = Arrangement.spacedBy(8.dp)
 /** Reads only its own two entries, so typing in one subject doesn't recompose the other seven cards. */
 @Composable
 private fun SubjectCard(i: Int, ders: Ders) {
+    val look = LocalLook.current
     val correct = value("d$i"); val wrong = value("y$i")
     val score = net(correct, wrong)
-    val color = Color.hsv(ders.hue, 0.7f, 0.75f)
-    Glass(Modifier.fillMaxWidth(), radius = 20.dp) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${ders.name}  (${ders.max} ${tr("questions")})", fontWeight = FontWeight.SemiBold)
-                Text("Net ${fmt(score)}", fontWeight = FontWeight.Bold)
+    val color = Color.hsv(ders.hue, if (look.dark) 0.58f else 0.72f, if (look.dark) 0.92f else 0.76f)
+    AppleCard(Modifier.fillMaxWidth(), radius = 20.dp) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("${ders.name}  (${ders.max} ${tr("questions")})", style = MaterialTheme.typography.titleMedium)
+                Text("${tr("Net")} ${fmt(score)}", style = MaterialTheme.typography.labelLarge, color = color)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Field(tr("Correct"), "d$i", ders.max - wrong, Modifier.weight(1f))
                 Field(tr("Wrong"), "y$i", ders.max - correct, Modifier.weight(1f))
             }
-            LinearProgressIndicator(progress = { (score / ders.max).toFloat().coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(), color = color, trackColor = color.copy(alpha = 0.15f))
+            AppleProgressBar((score / ders.max).toFloat().coerceIn(0f, 1f), height = 6.dp, color = color)
         }
     }
 }
@@ -74,30 +75,40 @@ private fun Field(label: String, key: String, max: Int, modifier: Modifier) = Ou
         val digits = s.filter { it.isDigit() }.take(3)
         entries[key] = digits.toIntOrNull()?.coerceAtMost(max)?.toString() ?: ""
     },
-    modifier = modifier, label = { Text(label) }, singleLine = true,
-    textStyle = LocalTextStyle.current.copy(textAlign = TextAlign.Center),
+    modifier = modifier,
+    shape = RoundedCornerShape(14.dp),
+    label = { Text(label) }, singleLine = true,
+    textStyle = MaterialTheme.typography.bodyLarge.copy(textAlign = TextAlign.Center),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
 )
 
 @Composable
 private fun Result() {
+    val look = LocalLook.current
     val nets = DERSLER.indices.map { net(value("d$it"), value("y$it")) }
-    Glass(Modifier.fillMaxWidth(), radius = 24.dp) {
+    AppleCard(Modifier.fillMaxWidth(), radius = 24.dp) {
         val diploma = entries["obp"]?.toDoubleOrNull()
         val score = sayScore(nets, diploma)
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(tr("Estimated SAY score"))
+                Text(tr("Estimated SAY score"), style = MaterialTheme.typography.labelLarge, color = look.label2)
                 TextButton(onClick = { entries.clear() }) { Text(tr("Clear")) }
             }
-            Text(fmt(score), style = MaterialTheme.typography.displayMedium, color = LocalLook.current.accent, fontWeight = FontWeight.Bold)
-            Text("${tr("Estimated rank")}: ${sayRank(score)?.let { "~%,d".format(it) } ?: "—"}")
-            Text("TYT net: ${fmt(nets.take(4).sum())}    AYT net: ${fmt(nets.drop(4).sum())}", fontWeight = FontWeight.SemiBold)
-            OutlinedTextField(entries["obp"] ?: "", { s -> entries["obp"] = s.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) },
-                Modifier.fillMaxWidth(), label = { Text(tr("Diploma grade (50–100, optional)")) }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
-            Text(tr("Rough estimate from 2026 data. Real score and rank change every year."), style = MaterialTheme.typography.bodySmall)
-            Text("Net = ${tr("Correct")} − ${tr("Wrong")} ÷ 4", style = MaterialTheme.typography.bodySmall)
+            Text(fmt(score), style = MaterialTheme.typography.displaySmall, color = look.accent)
+            Text("${tr("Estimated rank")}: ${sayRank(score)?.let { "~%,d".format(it) } ?: "—"}", style = MaterialTheme.typography.bodyMedium)
+            AppleDivider()
+            Text("TYT net: ${fmt(nets.take(4).sum())}    AYT net: ${fmt(nets.drop(4).sum())}", style = MaterialTheme.typography.labelLarge)
+            OutlinedTextField(
+                entries["obp"] ?: "",
+                { s -> entries["obp"] = s.replace(',', '.').filter { it.isDigit() || it == '.' }.take(5) },
+                Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                label = { Text(tr("Diploma grade (50–100, optional)")) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+            Text(tr("Rough estimate from 2026 data. Real score and rank change every year."), style = MaterialTheme.typography.bodySmall, color = look.label2)
+            Text("Net = ${tr("Correct")} − ${tr("Wrong")} ÷ 4", style = MaterialTheme.typography.bodySmall, color = look.label2)
         }
     }
 }

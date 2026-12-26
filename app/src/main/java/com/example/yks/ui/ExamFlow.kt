@@ -296,8 +296,10 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
 }
 
 @Composable private fun QCard(title: String, hint: String) =
-    Glass(Modifier.fillMaxWidth().height(240.dp)) {
+    AppleCard(Modifier.fillMaxWidth().height(240.dp)) {
         Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-            Text(title, style = MaterialTheme.typography.headlineSmall); Spacer(Modifier.height(12.dp)); Text(hint)
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
+            Text(hint, color = LocalLook.current.label2)
         }
     }
