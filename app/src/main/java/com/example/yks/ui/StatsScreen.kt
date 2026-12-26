@@ -21,7 +21,6 @@ import com.example.yks.data.ExamType
 import com.example.yks.data.LoggedRow
 import com.example.yks.data.lostNet
 import com.example.yks.data.net
-import java.text.SimpleDateFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -49,13 +48,6 @@ fun netSummaries(exams: List<ExamStat>): List<NetSummary> =
         val nets = list.map { it.netScore }
         NetSummary(type, nets.first(), nets.max(), nets.average(), nets.size, list.take(12).reversed())
     }
-
-@Composable
-fun examDay(ms: Long): String {
-    val locale = if (LocalLang.current == Lang.TR) Locale("tr") else Locale.ENGLISH
-    val formatter = remember(locale) { SimpleDateFormat("d MMM yyyy, HH:mm", locale) }
-    return formatter.format(Date(ms))
-}
 
 @Composable
 fun StatsScreen(

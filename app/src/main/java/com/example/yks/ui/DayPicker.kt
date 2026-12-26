@@ -9,14 +9,26 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentHashMap
+
+/** Building a formatter costs far more than using it, and lists show a date in every row, so each one is built once. */
+private val formatters = ConcurrentHashMap<Pair<String, Lang>, DateTimeFormatter>()
+private fun formatter(pattern: String, lang: Lang): DateTimeFormatter =
+    formatters.getOrPut(pattern to lang) { DateTimeFormatter.ofPattern(pattern, lang.locale) }
 
 @Composable
-fun dayText(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("d MMM yyyy", LocalLang.current.locale))
+fun dayText(day: LocalDate): String = day.format(formatter("d MMM yyyy", LocalLang.current))
 
 @Composable
-fun shortDay(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("d MMM", LocalLang.current.locale))
+fun shortDay(day: LocalDate): String = day.format(formatter("d MMM", LocalLang.current))
+
+/** Day and time of an exam or backup, in the phone's time zone. */
+fun examDay(ms: Long, lang: Lang): String =
+    formatter("d MMM yyyy, HH:mm", lang).format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
+@Composable fun examDay(ms: Long): String = examDay(ms, LocalLang.current)
 
 /** Calendar dialog for one day. The Material picker counts in UTC, so days are converted there and back in UTC. */
 @OptIn(ExperimentalMaterial3Api::class)
