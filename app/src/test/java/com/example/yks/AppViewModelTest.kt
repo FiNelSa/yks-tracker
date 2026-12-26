@@ -25,6 +25,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE)
@@ -142,6 +145,21 @@ class AppViewModelTest {
         assertEquals(250, vm.dailyQuestionGoal)
         assertFalse("photo of a replaced exam", newer.exists())
         assertTrue("photo of the exam being entered", inProgress.exists())
+    }
+
+    @Test
+    fun savedExamCanBeRenamedAndMovedToAnotherDayWhileOpen() {
+        val vm = AppViewModel(app)
+        vm.saveExam("Tpyo", ExamType.TYT, listOf(loggedQuestion("math", null)))
+        waitUntil { vm.exams.isNotEmpty() }
+        vm.openExam(vm.exams.single())
+        val time = Instant.ofEpochMilli(vm.exams.single().date).atZone(ZoneId.systemDefault()).toLocalTime()
+
+        vm.updateExam(vm.exams.single(), "Typo", LocalDate.of(2026, 12, 1))
+        waitUntil { vm.exams.single().label == "Typo" }
+
+        assertEquals(LocalDate.of(2026, 12, 1).atTime(time), Instant.ofEpochMilli(vm.exams.single().date).atZone(ZoneId.systemDefault()).toLocalDateTime())
+        assertEquals("the exam stays open", "Typo", vm.title)
     }
 
     private fun photo(name: String) = File(QuestionPhotos.dir(app), name).apply { writeText(name) }

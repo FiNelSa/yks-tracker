@@ -5,9 +5,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -17,6 +21,9 @@ import com.example.yks.data.LoggedRow
 import com.example.yks.data.lostNet
 import com.example.yks.data.net
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
 
@@ -207,8 +214,10 @@ fun StatsScreen(
 }
 
 @Composable
-fun ExamDetailScreen(e: ExamStat, onDelete: (ExamStat) -> Unit) {
+fun ExamDetailScreen(e: ExamStat, onEdit: (String, LocalDate) -> Unit, onDelete: (ExamStat) -> Unit) {
     val look = LocalLook.current
+    var editing by remember { mutableStateOf(false) }
+    if (editing) EditExamDialog(e, onEdit) { editing = false }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
@@ -235,6 +244,11 @@ fun ExamDetailScreen(e: ExamStat, onDelete: (ExamStat) -> Unit) {
             }
         }
         item(key = "delete-exam", contentType = "actions") {
+            OutlinedButton({ editing = true }, Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Edit, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Edit name and date"))
+            }
             Spacer(Modifier.height(4.dp))
             OutlinedButton({ onDelete(e) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Delete, null, tint = look.danger)
@@ -243,6 +257,27 @@ fun ExamDetailScreen(e: ExamStat, onDelete: (ExamStat) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+private fun EditExamDialog(e: ExamStat, onSave: (String, LocalDate) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(e.label) }
+    var day by remember { mutableStateOf(Instant.ofEpochMilli(e.date).atZone(ZoneId.systemDefault()).toLocalDate()) }
+    var pickDay by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = LocalLook.current.solid,
+        title = { Text(tr("Edit name and date"), style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Exam name")) })
+                OutlinedButton({ pickDay = true }, Modifier.fillMaxWidth()) { Text("${tr("Date")}: ${dayText(day)}") }
+            }
+        },
+        confirmButton = { TextButton({ onSave(name.trim(), day); onDismiss() }, enabled = name.isNotBlank()) { Text(tr("Save")) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel")) } }
+    )
+    if (pickDay) DayPickerDialog(day, { day = it }, { pickDay = false })
 }
 
 @Composable private fun Cols(a: String, b: String, c: String, d: String, e: String, bold: Boolean = false) {

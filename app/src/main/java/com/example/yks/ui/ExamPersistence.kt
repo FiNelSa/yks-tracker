@@ -13,7 +13,7 @@ internal fun encodeExamState(st: ExamState): String = JSONObject().apply {
     put("photos", JSONObject().apply { st.photos.forEach { (i, p) -> put(i.toString(), p) } })
     put("reasons", JSONObject().apply { st.reasons.forEach { (i, r) -> put(i.toString(), r) } })
     put("topicIds", JSONObject().apply { st.topicIds.forEach { (i, t) -> put(i.toString(), t) } })
-    put("ri", st.ri)
+    put("reviewed", JSONArray(st.reviewed))
     put("confirmed", st.confirmed)
     put("name", st.name)
     put("mode", st.mode.name)
@@ -62,7 +62,10 @@ internal fun decodeExamState(encoded: String?, st: ExamState) {
                 if (i in st.answers.indices && topicId.isNotBlank()) st.topicIds[i] = topicId
             }
         }
-        st.ri = o.optInt("ri", 0).coerceIn(0, st.answers.size)
+        // Older versions stored no order; questions were always reviewed from first to last.
+        val order = o.optJSONArray("reviewed")?.let { r -> (0 until r.length()).map { r.optInt(it, -1) } } ?: st.reviews.keys.sorted()
+        st.reviewed.clear()
+        st.reviewed += order.filter { it in st.reviews }
         st.confirmed = o.optBoolean("confirmed", false)
         st.name = o.optString("name", "")
         runCatching { InputMode.valueOf(o.optString("mode", st.mode.name)) }.getOrNull()?.let { st.mode = it }

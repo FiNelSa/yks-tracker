@@ -24,7 +24,7 @@ class ExamPersistenceTest {
         st.answers[5] = Outcome.BLANK
         st.reviews[2] = Review.LOGGED
         st.reviews[5] = Review.SKIPPED
-        st.ri = 2
+        st.reviewed += listOf(5, 2)
         st.confirmed = true
         st.name = "TYT mock 3"
         st.mode = InputMode.OPTIC
@@ -36,7 +36,7 @@ class ExamPersistenceTest {
 
         assertEquals(st.answers.toList(), restored.answers.toList())
         assertEquals(st.reviews.toMap(), restored.reviews.toMap())
-        assertEquals(2, restored.ri)
+        assertEquals(listOf(5, 2), restored.reviewed.toList())
         assertTrue(restored.confirmed)
         assertEquals("TYT mock 3", restored.name)
         assertEquals(InputMode.OPTIC, restored.mode)
@@ -50,6 +50,15 @@ class ExamPersistenceTest {
         decodeExamState("""{"photos":{"1":"/photos/ok.jpg","99":"/photos/stale.jpg","x":"/photos/bad.jpg"}}""", st)
 
         assertEquals(mapOf(1 to "/photos/ok.jpg"), st.photos.toMap())
+    }
+
+    @Test
+    fun examHalfEnteredInAnOlderVersionKeepsItsReviews() {
+        val st = state()
+        decodeExamState("""{"answers":["WRONG","CORRECT","BLANK","WRONG"],"reviews":{"0":"LOGGED","2":"SKIPPED"},"ri":2}""", st)
+
+        assertEquals(mapOf(0 to Review.LOGGED, 2 to Review.SKIPPED), st.reviews.toMap())
+        assertEquals(listOf(0, 2), st.reviewed.toList())
     }
 
     @Test
@@ -83,7 +92,7 @@ class ExamPersistenceTest {
     fun unknownValuesFallBackInsteadOfCrashing() {
         val st = state()
         decodeExamState(
-            """{"answers":["CORRECT","BOGUS",null],"reviews":{"1":"NOPE"},"mode":"WEIRD","examType":"XYZ","ri":99}""",
+            """{"answers":["CORRECT","BOGUS",null],"reviews":{"1":"NOPE"},"mode":"WEIRD","examType":"XYZ","ri":99,"reviewed":[99,"x"]}""",
             st
         )
 
@@ -92,6 +101,6 @@ class ExamPersistenceTest {
         assertTrue(st.reviews.isEmpty())
         assertEquals(InputMode.SWIPE, st.mode)
         assertEquals(ExamType.TYT, st.examType)
-        assertEquals(6, st.ri)
+        assertTrue(st.reviewed.isEmpty())
     }
 }

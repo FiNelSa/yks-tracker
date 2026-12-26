@@ -78,7 +78,7 @@ private object RadialWheel {
 }
 
 /** What is on screen; AnimatedContent animates whenever this changes. */
-data class Screen(val tab: Tab, val examDate: Long? = null, val topicId: String? = null, val logged: Boolean = false)
+data class Screen(val tab: Tab, val examId: Long? = null, val topicId: String? = null, val logged: Boolean = false)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -112,7 +112,7 @@ private fun App(vm: AppViewModel) {
         activity?.enableEdgeToEdge(style, style)
     }
 
-    BackHandler(enabled = vm.tab != Tab.STATS || vm.openDate != null || vm.showLogged) { vm.back() }
+    BackHandler(enabled = vm.tab != Tab.STATS || vm.openExamId != null || vm.showLogged) { vm.back() }
 
     AppTheme(
         hue = vm.hue,
@@ -124,12 +124,12 @@ private fun App(vm: AppViewModel) {
     ) {
         Shell(vm.title, vm.canGoBack, { vm.back() },
             vm.tab, { vm.selectTab(it) },
-            Screen(vm.tab, vm.openDate, vm.openTopicKey, vm.inLogged),
-            barVisible = vm.tab == Tab.STATS && vm.openDate == null && !vm.inLogged && vm.logged > 0,
+            Screen(vm.tab, vm.openExamId, vm.openTopicKey, vm.inLogged),
+            barVisible = vm.tab == Tab.STATS && vm.openExamId == null && !vm.inLogged && vm.logged > 0,
             bar = { LoggedCount(vm.logged) { vm.openLogged() } }) { s ->
             when (s.tab) {
                 Tab.STATS -> {
-                    val ex = vm.exams.firstOrNull { it.date == s.examDate }
+                    val ex = vm.exams.firstOrNull { it.id == s.examId }
                     if (s.logged && !vm.loggedLoaded) ListSkeleton()
                     else if (s.logged) LoggedScreen(
                         vm.loggedRows,
@@ -140,7 +140,7 @@ private fun App(vm: AppViewModel) {
                         { r, topicId, reason -> vm.setLoggedMeta(r, topicId, reason) }
                     )
                     else if (!vm.statsLoaded) StatsSkeleton()
-                    else if (ex != null) ExamDetailScreen(ex) { vm.toDelete = it }
+                    else if (ex != null) ExamDetailScreen(ex, onEdit = { label, day -> vm.updateExam(ex, label, day) }) { vm.toDelete = it }
                     else StatsScreen(
                         exams = vm.exams,
                         loggedRows = vm.loggedRows,

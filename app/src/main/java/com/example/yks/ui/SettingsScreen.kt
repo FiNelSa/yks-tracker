@@ -33,13 +33,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.yks.data.UpdateCheckResult
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
-import java.time.format.DateTimeFormatter
 import kotlin.math.abs
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     mode: InputMode, onMode: (InputMode) -> Unit,
@@ -270,7 +266,7 @@ fun SettingsScreen(
                             .padding(horizontal = 14.dp, vertical = 8.dp)
                     ) {
                         Text(
-                            LocalDate.ofEpochDay(yksDateEpochDay).format(DateTimeFormatter.ofPattern("d MMM yyyy", LocalLang.current.locale)),
+                            dayText(LocalDate.ofEpochDay(yksDateEpochDay)),
                             style = MaterialTheme.typography.labelLarge,
                             color = look.accent
                         )
@@ -278,30 +274,9 @@ fun SettingsScreen(
                 }
             }
 
-            if (showDatePicker) {
-                val initialMillis = LocalDate.ofEpochDay(yksDateEpochDay)
-                    .atStartOfDay(ZoneOffset.UTC)
-                    .toInstant()
-                    .toEpochMilli()
-                val dateState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-                DatePickerDialog(
-                    onDismissRequest = { showDatePicker = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            dateState.selectedDateMillis?.let { millis ->
-                                val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                                onYksDateChange(picked.toEpochDay())
-                            }
-                            showDatePicker = false
-                        }) { Text(tr("Save")) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDatePicker = false }) { Text(tr("Cancel")) }
-                    }
-                ) {
-                    DatePicker(state = dateState, showModeToggle = false)
-                }
-            }
+            if (showDatePicker) DayPickerDialog(
+                LocalDate.ofEpochDay(yksDateEpochDay), { onYksDateChange(it.toEpochDay()) }, { showDatePicker = false }
+            )
         }
 
         // --- Backup & Restore ---

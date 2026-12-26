@@ -102,6 +102,7 @@ data class ExamSectionStatRow(
     @Query("UPDATE QuestionResult SET topicId = :topicId, reason = :reason WHERE id = :id") suspend fun setQuestionMeta(id: Long, topicId: String?, reason: String?)
     @Query("SELECT photoPath FROM QuestionResult WHERE examId = :id AND photoPath IS NOT NULL") suspend fun photoPathsForExam(id: Long): List<String>
     @Query("DELETE FROM QuestionResult WHERE examId=:id") suspend fun deleteResults(id: Long)
+    @Query("UPDATE Exam SET label = :label, date = :date WHERE id = :id") suspend fun updateExam(id: Long, label: String, date: Long)
     @Query("DELETE FROM Exam WHERE id=:id") suspend fun deleteExam(id: Long)
     @Query("SELECT topicId FROM TopicProgress WHERE done = 1") suspend fun doneTopics(): List<String>
     @Query("SELECT topicId FROM TopicProgress WHERE done = 1") fun observeDoneTopics(): Flow<List<String>>

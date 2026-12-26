@@ -40,13 +40,39 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     val photos = mutableStateMapOf<Int, String>()    // slot index -> app-private photo path (only for answers being logged)
     val reasons = mutableStateMapOf<Int, String>()   // slot index -> mistake reason
     val topicIds = mutableStateMapOf<Int, String>()  // slot index -> topic id
-    var ri by mutableStateOf(0)
+    val reviewed = mutableStateListOf<Int>()         // slots in the order they were reviewed, so Undo can go back
     var confirmed by mutableStateOf(false)            // optic form: "Continue to review" pressed
+    var editing by mutableStateOf(false)              // "Edit answers" pressed: the optic form is open on a finished sheet
     var name by mutableStateOf("")                   // exam name typed on the final screen
     var examType by mutableStateOf(ExamType.TYT)     // TYT / AYT Sayısal
     var mode by mutableStateOf(initialMode); internal set
     var persist: (InputMode) -> Unit = {}
     fun changeMode(m: InputMode) { mode = m; persist(m) }
+
+    /** Wrong and blank questions, in order. */
+    fun toReview(): List<Int> = answers.indices.filter { answers[it] == Outcome.WRONG || answers[it] == Outcome.BLANK }
+    fun nextToReview(): Int? = toReview().firstOrNull { it !in reviews }
+    fun review(slot: Int, r: Review) { reviews[slot] = r; reviewed += slot }
+
+    /** Reopens the question reviewed last. Returns its photo, which is no longer needed. */
+    fun undoReview(): String? {
+        val slot = reviewed.removeLastOrNull() ?: return null
+        reviews.remove(slot)
+        return photos.remove(slot)
+    }
+
+    /** Answers are final: questions that are correct now lose their review. Returns the photos no longer needed. */
+    fun finishAnswers(): List<String> {
+        confirmed = true
+        editing = false
+        val correct = answers.indices.filter { answers[it] == Outcome.CORRECT }
+        correct.forEach { reviews.remove(it); reasons.remove(it); topicIds.remove(it) }
+        reviewed.removeAll(correct)
+        return correct.mapNotNull { photos.remove(it) }
+    }
+
+    fun fillEmpty(slots: List<Int>, outcome: Outcome) = slots.forEach { if (answers[it] == null) answers[it] = outcome }
+
     fun resize(n: Int) {
         if (answers.size == n) return
         answers.clear()
@@ -55,13 +81,14 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
         photos.clear()
         reasons.clear()
         topicIds.clear()
-        ri = 0
+        reviewed.clear()
         confirmed = false
+        editing = false
     }
     fun reset() {
         for (i in answers.indices) answers[i] = null
         reviews.clear(); photos.clear(); reasons.clear(); topicIds.clear()
-        ri = 0; confirmed = false; name = ""; examType = ExamType.TYT
+        reviewed.clear(); confirmed = false; editing = false; name = ""; examType = ExamType.TYT
     }
 }
 
@@ -86,10 +113,11 @@ fun ExamFlow(
 ) {
     val a = st.answers
     val next = a.indexOfFirst { it == null }
-    val optic = st.mode == InputMode.OPTIC
+    val optic = st.mode == InputMode.OPTIC || st.editing
     val swipe = st.mode == InputMode.SWIPE
-    val complete = next == -1 && (!optic || st.confirmed)
-    val toReview = remember(complete) { if (complete) slots.indices.filter { a[it] != Outcome.CORRECT } else emptyList() }
+    val complete = next == -1 && !st.editing && (!optic || st.confirmed)
+    val toReview = if (complete) st.toReview() else emptyList()
+    val reviewing = if (complete) st.nextToReview() else null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var photoSlot by rememberSaveable { mutableIntStateOf(-1) }
@@ -110,14 +138,15 @@ fun ExamFlow(
     )
     // Logging happens immediately; the photo prompt opens afterwards so skipping never blocks review.
     fun logQuestion(i: Int) {
-        st.reviews[i] = Review.LOGGED
-        st.ri++
+        st.review(i, Review.LOGGED)
         photoError = false
         photoSlot = i
     }
     fun skipQuestion(i: Int) {
-        st.reviews[i] = Review.SKIPPED
-        st.ri++
+        st.review(i, Review.SKIPPED)
+    }
+    fun discard(photos: List<String>) {
+        if (photos.isNotEmpty()) scope.launch { photos.forEach { QuestionPhotos.delete(context, it) } }
     }
 
     Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -127,12 +156,12 @@ fun ExamFlow(
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (!st.editing) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             InputMode.values().forEach { m -> FilterChip(st.mode == m, { st.changeMode(m) }, { Text(tr(m.label)) }) }
         }
         Spacer(Modifier.height(12.dp))
         when {
-            !complete && optic -> OpticForm(slots, st, Modifier.weight(1f))
+            !complete && optic -> OpticForm(slots, st, { discard(st.finishAnswers()) }, Modifier.weight(1f))
             !complete -> {
                 val s = slots[next]
                 Text("${tr("Step 1")} · ${a.count { it != null } + 1}/${slots.size}", style = MaterialTheme.typography.labelLarge)
@@ -153,13 +182,13 @@ fun ExamFlow(
                 }
                 if (a.any { it != null }) TextButton({ a[a.indexOfLast { it != null }] = null }) { Text(tr("Undo last")) }
             }
-            st.ri < toReview.size -> {
-                val i = toReview[st.ri]; val s = slots[i]
-                Text("${tr("Step 2")} · ${st.ri + 1}/${toReview.size} ${tr("to review")}", style = MaterialTheme.typography.labelLarge)
+            reviewing != null -> {
+                val i = reviewing; val s = slots[i]
+                Text("${tr("Step 2")} · ${toReview.count { it in st.reviews } + 1}/${toReview.size} ${tr("to review")}", style = MaterialTheme.typography.labelLarge)
                 Spacer(Modifier.height(16.dp))
                 val title = "${s.sectionName} #${s.number} (${tr(a[i]!!.name.lowercase())})"
                 if (swipe) {
-                    SwipeCard(st.ri, setOf(Dir.LEFT, Dir.RIGHT), { d ->
+                    SwipeCard(i, setOf(Dir.LEFT, Dir.RIGHT), { d ->
                         if (d == Dir.RIGHT) logQuestion(i) else skipQuestion(i)
                     }) { QCard(title, tr("→ log   ← skip for later")) }
                 } else {
@@ -170,12 +199,14 @@ fun ExamFlow(
                         OutlinedButton({ skipQuestion(i) }, Modifier.weight(1f)) { Text(tr("Skip")) }
                     }
                 }
+                CorrectionRow(st) { discard(listOfNotNull(st.undoReview())) }
             }
             else -> {
                 val c = a.count { it == Outcome.CORRECT }; val w = a.count { it == Outcome.WRONG }
                 Text("${tr("Net")}: ${num(net(c, w))}", style = MaterialTheme.typography.headlineMedium)
                 Text("$c ${tr("correct")} · $w ${tr("wrong")} · ${a.count { it == Outcome.BLANK }} ${tr("blank")}")
-                Spacer(Modifier.height(16.dp))
+                CorrectionRow(st) { discard(listOfNotNull(st.undoReview())) }
+                Spacer(Modifier.height(8.dp))
                 OutlinedTextField(st.name, { st.name = it }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text(tr("Exam name")) }, placeholder = { Text(tr("e.g. TYT mock 3")) })
                 Spacer(Modifier.height(12.dp))
@@ -204,9 +235,16 @@ fun ExamFlow(
     }
 }
 
-/** Answer sheet: swipe sideways between Turkish / Social / Math / Science; tap C, W or B per question or fill a page at once. */
+/** Ways back after the last question: reopen the previous review, or change any answer. */
 @Composable
-private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
+private fun CorrectionRow(st: ExamState, onUndo: () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    if (st.reviewed.isNotEmpty()) TextButton(onUndo) { Text(tr("Undo last")) }
+    TextButton({ st.editing = true }) { Text(tr("Edit answers")) }
+}
+
+/** Answer sheet: swipe sideways between Turkish / Social / Math / Science; tap C, W or B per question, or fill the rest of a page at once. */
+@Composable
+private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, modifier: Modifier) {
     val look = LocalLook.current
     val pages = remember(slots) {
         OPTIC_PAGES.mapNotNull { (title, ids) ->
@@ -237,7 +275,7 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
             key = { pages[it].title }
         ) { pageIndex ->
             val page = pages[pageIndex]
-            fun fill(outcome: Outcome) = page.indices.forEach { st.answers[it] = outcome }
+            val hasEmpty = page.indices.any { st.answers[it] == null }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
                 item(key = "answered", contentType = "status") {
                     Text("${page.indices.count { st.answers[it] != null }} / ${page.indices.size} ${tr("answered")} · ${tr("swipe sideways to change lesson")}",
@@ -245,9 +283,9 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
                 }
                 item(key = "bulk-actions", contentType = "actions") {
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton({ fill(Outcome.BLANK) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All blank"), maxLines = 1) }
-                        OutlinedButton({ fill(Outcome.CORRECT) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All correct"), maxLines = 1) }
-                        OutlinedButton({ fill(Outcome.WRONG) }, Modifier.weight(1f), contentPadding = PaddingValues(4.dp)) { Text(tr("All wrong"), maxLines = 1) }
+                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.BLANK) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest blank"), maxLines = 1) }
+                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.CORRECT) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest correct"), maxLines = 1) }
+                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.WRONG) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest wrong"), maxLines = 1) }
                     }
                 }
                 page.sections.forEach { section ->
@@ -273,7 +311,7 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, modifier: Modifier) {
                 }
             }
         }
-        Button({ st.confirmed = true }, Modifier.fillMaxWidth().padding(end = menuGap(28.dp)), enabled = left == 0) {
+        Button(onFinish, Modifier.fillMaxWidth().padding(end = menuGap(28.dp)), enabled = left == 0) {
             Text(if (left == 0) tr("Continue to review") else "$left ${tr("unanswered")}")
         }
     }

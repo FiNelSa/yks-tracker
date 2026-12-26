@@ -62,7 +62,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** A backup that has been read but not applied: importing replaces everything, so the user confirms first. */
 class PendingImport(val uri: Uri, val payload: BackupPayload)
@@ -104,7 +106,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var tab by mutableStateOf(Tab.STATS); private set
-    var openDate by mutableStateOf<Long?>(null); private set
+    var openExamId by mutableStateOf<Long?>(null); private set
     var openTopicKey by mutableStateOf<String?>(null); private set
     var showLogged by mutableStateOf(false); private set
     var toDelete by mutableStateOf<ExamStat?>(null)
@@ -159,7 +161,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val slots: List<Slot> by derivedStateOf { slotsFor(exam.examType) }
 
-    private val open: ExamStat? get() = exams.firstOrNull { it.date == openDate }.takeIf { tab == Tab.STATS }
+    private val open: ExamStat? get() = exams.firstOrNull { it.id == openExamId }.takeIf { tab == Tab.STATS }
     private val topic: Section? get() = topicSections.firstOrNull { it.id == openTopicKey }.takeIf { tab == Tab.TOPICS }
     val inLogged: Boolean get() = tab == Tab.STATS && showLogged
     val title: String get() = if (inLogged) "Logged questions" else open?.label ?: topic?.name ?: tab.title
@@ -170,7 +172,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             snapshotFlow {
                 listOf<Any?>(
                     exam.answers.toList(), exam.reviews.toMap(), exam.photos.toMap(),
-                    exam.reasons.toMap(), exam.topicIds.toMap(), exam.ri, exam.confirmed,
+                    exam.reasons.toMap(), exam.topicIds.toMap(), exam.reviewed.toList(), exam.confirmed,
                     exam.name, exam.mode, exam.examType
                 )
             }.collect { prefs.edit { putString("examState", encodeExamState(exam)) } }
@@ -201,13 +203,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectTab(t: Tab) { tab = t; showLogged = false; if (t != Tab.TOPICS) openTopicKey = null }
     fun openLogged() { showLogged = true }
-    fun openExam(e: ExamStat) { openDate = e.date }
+    fun openExam(e: ExamStat) { openExamId = e.id }
     fun openTopic(id: String?) { openTopicKey = id }
 
     fun back() {
         when {
             inLogged -> showLogged = false
-            open != null -> openDate = null
+            open != null -> openExamId = null
             topic != null -> openTopicKey = null
             else -> tab = Tab.STATS
         }
@@ -242,12 +244,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Moves the exam to another day but keeps its time, so exams on the same day stay in order. */
+    fun updateExam(e: ExamStat, label: String, day: LocalDate) {
+        val date = Instant.ofEpochMilli(e.date).atZone(ZoneId.systemDefault()).with(day).toInstant().toEpochMilli()
+        viewModelScope.launch { dao.updateExam(e.id, label, date) }
+    }
+
     fun deleteExam(e: ExamStat) {
         viewModelScope.launch {
             val photos = dao.photoPathsForExam(e.id)
             db.withTransaction { dao.deleteResults(e.id); dao.deleteExam(e.id) }
             photos.forEach { QuestionPhotos.delete(getApplication(), it) }
-            toDelete = null; openDate = null
+            toDelete = null; openExamId = null
         }
     }
 
