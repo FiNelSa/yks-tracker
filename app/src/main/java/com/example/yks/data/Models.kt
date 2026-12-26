@@ -5,7 +5,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 enum class Outcome { CORRECT, WRONG, BLANK }
-enum class Review { NONE, LOGGED, SKIPPED }   // only meaningful for WRONG/BLANK
+/** Only meaningful for WRONG/BLANK. LOGGED = still to review, LEARNED = reviewed and understood. */
+enum class Review { NONE, LOGGED, SKIPPED, LEARNED }
 /** Stored in Exam.type. Both TYT (120 questions) and AYT_SAY (80 questions) are supported. */
 enum class ExamType(val code: String) { TYT("TYT"), AYT_SAY("AYT_SAY") }
 
@@ -44,10 +45,10 @@ data class QuestionResult(
 @Entity(primaryKeys = ["day", "lesson"])
 data class SolvedQuestion(val day: Long, val lesson: String, val count: Int)
 
-/** One logged question joined with its exam, for the Logged questions screen. */
+/** One logged, skipped or learned question joined with its exam, for the Logged questions screen. */
 data class LoggedRow(
     val id: Long, val label: String, val date: Long, val sectionId: String,
-    val number: Int, val outcome: Outcome, val photoPath: String? = null,
+    val number: Int, val outcome: Outcome, val review: Review, val photoPath: String? = null,
     val topicId: String? = null, val reason: String? = null
 )
 
@@ -88,15 +89,12 @@ data class ExamSectionStatRow(
         ORDER BY e.date DESC, q.sectionId
     """)
     fun observeExamSectionStats(): Flow<List<ExamSectionStatRow>>
-    @Query("SELECT COUNT(*) FROM QuestionResult WHERE review = 'LOGGED'")
-    suspend fun loggedCount(): Int
-    @Query("SELECT COUNT(*) FROM QuestionResult WHERE review = 'LOGGED'")
-    fun observeLoggedCount(): Flow<Int>
     @Query("SELECT type FROM Exam WHERE id = :id") suspend fun examType(id: Long): String?
-    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome, q.photoPath AS photoPath, q.topicId AS topicId, q.reason AS reason FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
+    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome, q.review AS review, q.photoPath AS photoPath, q.topicId AS topicId, q.reason AS reason FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
     suspend fun logged(): List<LoggedRow>
-    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome, q.photoPath AS photoPath, q.topicId AS topicId, q.reason AS reason FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review = 'LOGGED' ORDER BY e.date DESC, q.sectionId, q.number")
-    fun observeLogged(): Flow<List<LoggedRow>>
+    @Query("SELECT q.id AS id, e.label AS label, e.date AS date, q.sectionId AS sectionId, q.number AS number, q.outcome AS outcome, q.review AS review, q.photoPath AS photoPath, q.topicId AS topicId, q.reason AS reason FROM QuestionResult q JOIN Exam e ON e.id = q.examId WHERE q.review != 'NONE' ORDER BY e.date DESC, q.sectionId, q.number")
+    fun observeMistakes(): Flow<List<LoggedRow>>
+    @Query("UPDATE QuestionResult SET review = :review WHERE id = :id") suspend fun setReview(id: Long, review: Review)
     @Query("UPDATE QuestionResult SET review = 'NONE', photoPath = NULL WHERE id = :id") suspend fun unlog(id: Long)
     @Query("UPDATE QuestionResult SET photoPath = :path WHERE id = :id") suspend fun setQuestionPhoto(id: Long, path: String?)
     @Query("UPDATE QuestionResult SET topicId = :topicId, reason = :reason WHERE id = :id") suspend fun setQuestionMeta(id: Long, topicId: String?, reason: String?)

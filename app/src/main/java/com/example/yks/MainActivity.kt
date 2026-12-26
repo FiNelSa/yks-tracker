@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.yks.data.Review
 import com.example.yks.data.daysUntilYks
 import com.example.yks.data.studyStreakDays
 import com.example.yks.ui.*
@@ -125,16 +126,17 @@ private fun App(vm: AppViewModel) {
         Shell(vm.title, vm.canGoBack, { vm.back() },
             vm.tab, { vm.selectTab(it) },
             Screen(vm.tab, vm.openExamId, vm.openTopicKey, vm.inLogged),
-            barVisible = vm.tab == Tab.STATS && vm.openExamId == null && !vm.inLogged && vm.logged > 0,
-            bar = { LoggedCount(vm.logged) { vm.openLogged() } }) { s ->
+            barVisible = vm.tab == Tab.STATS && vm.openExamId == null && !vm.inLogged && vm.mistakes.isNotEmpty(),
+            bar = { LoggedCount(vm.loggedRows.size, vm.mistakes.count { it.review == Review.SKIPPED }) { vm.openLogged() } }) { s ->
             when (s.tab) {
                 Tab.STATS -> {
                     val ex = vm.exams.firstOrNull { it.id == s.examId }
                     if (s.logged && !vm.loggedLoaded) ListSkeleton()
                     else if (s.logged) LoggedScreen(
-                        vm.loggedRows,
+                        vm.mistakes,
                         { vm.names[it] ?: it },
                         vm.topicSections,
+                        { r, review -> vm.setReview(r, review) },
                         { r -> vm.unlog(r) },
                         { r, path -> vm.setLoggedPhoto(r, path) },
                         { r, topicId, reason -> vm.setLoggedMeta(r, topicId, reason) }
@@ -216,9 +218,9 @@ private fun App(vm: AppViewModel) {
 
 
 @Composable
-private fun LoggedCount(logged: Int, onClick: () -> Unit) {
+private fun LoggedCount(logged: Int, skipped: Int, onClick: () -> Unit) {
     Glass(Modifier.fillMaxWidth(), radius = 22.dp, onClick = onClick) {
-        Text("${tr("Logged questions")}: $logged", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        Text("${tr("Logged questions")}: $logged" + if (skipped > 0) " · ${tr("Skipped")}: $skipped" else "", Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
             style = MaterialTheme.typography.labelLarge)
     }
 }

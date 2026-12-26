@@ -35,6 +35,7 @@ import com.example.yks.data.MIGRATION_5_6
 import com.example.yks.data.MIGRATION_6_7
 import com.example.yks.data.QuestionPhotos
 import com.example.yks.data.QuestionResult
+import com.example.yks.data.Review
 import com.example.yks.data.Section
 import com.example.yks.data.SolvedQuestion
 import com.example.yks.data.StudySession
@@ -125,8 +126,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }, ExamType.values().firstOrNull { it.code == first.type } ?: ExamType.TYT)
         }
     }
-    var logged by mutableStateOf(0); private set
-    var loggedRows by mutableStateOf<List<LoggedRow>>(emptyList()); private set
+    /** Every logged, skipped and learned question. */
+    var mistakes by mutableStateOf<List<LoggedRow>>(emptyList()); private set
+    val loggedRows: List<LoggedRow> by derivedStateOf { mistakes.filter { it.review == Review.LOGGED } }
     var todoNotes by mutableStateOf<List<TodoNote>>(emptyList()); private set
     var solved by mutableStateOf<List<SolvedQuestion>>(emptyList()); private set
     var done by mutableStateOf<Set<String>>(emptySet()); private set
@@ -182,10 +184,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dao.observeExamSectionStats().collect { rawExamRows = it; statsLoaded = true }
         }
         viewModelScope.launch {
-            dao.observeLoggedCount().collect { logged = it }
-        }
-        viewModelScope.launch {
-            dao.observeLogged().collect { loggedRows = it; loggedLoaded = true }
+            dao.observeMistakes().collect { mistakes = it; loggedLoaded = true }
         }
         viewModelScope.launch {
             dao.observeDoneTopics().collect { done = it.toSet(); topicsLoaded = true }
@@ -264,6 +263,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             dao.unlog(r.id)
             QuestionPhotos.delete(getApplication(), r.photoPath)
         }
+    }
+
+    fun setReview(r: LoggedRow, review: Review) {
+        viewModelScope.launch { dao.setReview(r.id, review) }
     }
 
     fun setLoggedPhoto(r: LoggedRow, path: String?) {

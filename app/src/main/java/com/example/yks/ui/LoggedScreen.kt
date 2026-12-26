@@ -2,14 +2,17 @@ package com.example.yks.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -27,14 +30,24 @@ import coil.compose.AsyncImage
 import com.example.yks.data.LoggedRow
 import com.example.yks.data.MISTAKE_REASONS
 import com.example.yks.data.QuestionPhotos
+import com.example.yks.data.Review
 import com.example.yks.data.Section
 import kotlinx.coroutines.launch
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** Lessons in [rows] with their number of questions, most first. */
+fun lessonCounts(rows: List<LoggedRow>): List<Pair<String, Int>> =
+    rows.groupingBy { it.sectionId }.eachCount().toList().sortedByDescending { it.second }
+
+private val LISTS = listOf(Review.LOGGED to "To review", Review.SKIPPED to "Skipped", Review.LEARNED to "Learned")
 
 /**
- * Every logged question with its exam, lesson and number. Tap the thumbnail to view it full-screen;
- * tap the add tile to attach a photo later. The edit icon tags a topic and mistake reason.
- * The trash icon removes it from this list (the exam's score is untouched).
+ * Mistakes in three lists: to review, skipped and learned, each filterable by lesson. Tap the thumbnail to view it
+ * full-screen; tap the add tile to attach a photo later. The edit icon tags a topic and mistake reason, or removes
+ * the question from the list (the exam's score is untouched).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -42,6 +55,7 @@ fun LoggedScreen(
     rows: List<LoggedRow>,
     lessonName: (String) -> String,
     sections: List<Section> = emptyList(),
+    onReview: (LoggedRow, Review) -> Unit,
     onDelete: (LoggedRow) -> Unit,
     onPhotoChange: (LoggedRow, String?) -> Unit,
     onMetaChange: (LoggedRow, String?, String?) -> Unit = { _, _, _ -> }
@@ -52,6 +66,14 @@ fun LoggedScreen(
     var dialogId by rememberSaveable { mutableLongStateOf(-1L) }
     var editMetaId by rememberSaveable { mutableLongStateOf(-1L) }
     var photoError by remember { mutableStateOf(false) }
+    var list by rememberSaveable { mutableStateOf(Review.LOGGED) }
+    var pickedLesson by rememberSaveable { mutableStateOf<String?>(null) }
+    val inList = remember(rows, list) { rows.filter { it.review == list } }
+    val lessons = remember(inList) { lessonCounts(inList) }
+    val lesson = pickedLesson.takeIf { id -> lessons.any { it.first == id } }   // the picked lesson may have run empty
+    val shown = if (lesson == null) inList else inList.filter { it.sectionId == lesson }
+    val locale = LocalLang.current.locale
+    val dayFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
     val dialogRow = rows.firstOrNull { it.id == dialogId }
     val viewerRow = rows.firstOrNull { it.id == viewerId }
     val editMetaRow = rows.firstOrNull { it.id == editMetaId }
@@ -74,24 +96,46 @@ fun LoggedScreen(
         contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        if (rows.isEmpty()) item(key = "empty-state", contentType = "empty-state") {
-            AppleCard(Modifier.fillMaxWidth()) {
-                Text(tr("No logged questions."), Modifier.padding(16.dp), color = LocalLook.current.label2)
+        item(key = "lists", contentType = "chips") {
+            ChipRow {
+                LISTS.forEach { (review, name) ->
+                    FilterChip(list == review, { list = review }, { Text("${tr(name)} ${rows.count { it.review == review }}") }, shape = RoundedCornerShape(50))
+                }
+            }
+            if (lessons.size > 1) ChipRow {
+                FilterChip(lesson == null, { pickedLesson = null }, { Text(tr("All")) })
+                lessons.forEach { (id, count) ->
+                    FilterChip(lesson == id, { pickedLesson = id }, { Text("${lessonName(id)} $count") })
+                }
             }
         }
-        itemsIndexed(rows, key = { _, r -> r.id }, contentType = { _, _ -> "logged-question" }) { i, r ->
+        if (shown.isEmpty()) item(key = "empty-state", contentType = "empty-state") {
+            AppleCard(Modifier.fillMaxWidth()) {
+                Text(
+                    tr(when (list) {
+                        Review.SKIPPED -> "No skipped questions."
+                        Review.LEARNED -> "Questions you mark as learned appear here."
+                        else -> "Nothing to review."
+                    }),
+                    Modifier.padding(16.dp), color = LocalLook.current.label2
+                )
+            }
+        }
+        itemsIndexed(shown, key = { _, r -> r.id }, contentType = { _, _ -> "logged-question" }) { i, r ->
             AppleCard(Modifier.fillMaxWidth().animateItem().appear(i), radius = 20.dp) {
                 Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp).fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically) {
-                    LoggedPhotoThumb(r) {
-                        photoError = false
-                        if (r.photoPath != null) viewerId = r.id else dialogId = r.id
-                    }
-                    Spacer(Modifier.width(12.dp))
+                    if (list != Review.SKIPPED) {
+                        LoggedPhotoThumb(r) {
+                            photoError = false
+                            if (r.photoPath != null) viewerId = r.id else dialogId = r.id
+                        }
+                        Spacer(Modifier.width(12.dp))
+                    } else Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
                         Text("${lessonName(r.sectionId)} · ${tr("Q")}${r.number}",
                             style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${r.label} · ${examDay(r.date)}", style = MaterialTheme.typography.bodySmall,
+                        Text("${r.label} · ${Instant.ofEpochMilli(r.date).atZone(ZoneId.systemDefault()).format(dayFormat)}", style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val metaParts = listOfNotNull(
                             tr(r.outcome.name.lowercase()),
@@ -101,13 +145,13 @@ fun LoggedScreen(
                         Text(metaParts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    IconButton({ editMetaId = r.id }) { Icon(Icons.Default.Edit, tr("Tag mistake")) }
-                    IconButton({
-                        onDelete(r)
-                        if (viewerId == r.id) viewerId = -1L
-                        if (dialogId == r.id) dialogId = -1L
-                        if (editMetaId == r.id) editMetaId = -1L
-                    }) { Icon(Icons.Default.Delete, tr("Remove from logged")) }
+                    if (list == Review.SKIPPED) TextButton({ onReview(r, Review.LOGGED) }) { Text(tr("Log")) }
+                    else {
+                        IconButton({ editMetaId = r.id }) { Icon(Icons.Default.Edit, tr("Tag mistake")) }
+                        if (list == Review.LOGGED) IconButton({ onReview(r, Review.LEARNED) }) {
+                            Icon(Icons.Default.Check, tr("Mark as learned"), tint = LocalLook.current.success)
+                        } else IconButton({ onReview(r, Review.LOGGED) }) { Icon(Icons.Default.Refresh, tr("Review again")) }
+                    }
                 }
             }
         }
@@ -212,6 +256,9 @@ fun LoggedScreen(
                             }
                         }
                     }
+                    TextButton({ onDelete(editMetaRow); editMetaId = -1L }) {
+                        Text(tr("Remove from logged"), color = LocalLook.current.danger)
+                    }
                 }
             },
             confirmButton = {
@@ -226,6 +273,12 @@ fun LoggedScreen(
         )
     }
 }
+
+@Composable
+private fun ChipRow(content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp), content = content
+)
 
 @Composable
 private fun LoggedPhotoThumb(row: LoggedRow, onClick: () -> Unit) {

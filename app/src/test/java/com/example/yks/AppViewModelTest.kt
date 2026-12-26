@@ -162,6 +162,25 @@ class AppViewModelTest {
         assertEquals("the exam stays open", "Typo", vm.title)
     }
 
+    @Test
+    fun mistakesMoveBetweenToReviewSkippedAndLearnedWithoutLosingTheirPhoto() {
+        val vm = AppViewModel(app)
+        val photo = photo("q_learned.jpg")
+        val skipped = Slot("math", "math", 2) to QuestionResult(examId = 0, sectionId = "math", number = 2, outcome = Outcome.BLANK, review = Review.SKIPPED)
+        vm.saveExam("Mock", ExamType.TYT, listOf(loggedQuestion("math", photo), skipped))
+        waitUntil { vm.mistakes.size == 2 }
+        assertEquals(listOf(1), vm.loggedRows.map { it.number })
+
+        vm.setReview(vm.mistakes.first { it.review == Review.SKIPPED }, Review.LOGGED)
+        waitUntil { vm.loggedRows.size == 2 }
+
+        vm.setReview(vm.mistakes.first { it.number == 1 }, Review.LEARNED)
+        waitUntil { vm.loggedRows.map { it.number } == listOf(2) }
+        val learned = vm.mistakes.single { it.review == Review.LEARNED }
+        assertEquals(photo.absolutePath, learned.photoPath)
+        assertTrue(photo.exists())
+    }
+
     private fun photo(name: String) = File(QuestionPhotos.dir(app), name).apply { writeText(name) }
 
     private fun loggedQuestion(sectionId: String, photo: File?) = Slot(sectionId, sectionId, 1) to QuestionResult(
