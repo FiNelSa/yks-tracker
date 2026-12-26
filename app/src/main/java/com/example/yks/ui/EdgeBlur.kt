@@ -7,7 +7,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.CacheDrawScope
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
@@ -16,18 +17,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.round
 
 /** Where a screen's content starts: below the status bar and the title island. Content scrolls up behind both. */
@@ -55,67 +57,104 @@ private val BLUR_STOPS = listOf(
 /**
  * Content melts into a blur towards the top and bottom of the screen. The gradient is cross-faded from [BLUR_STOPS],
  * because one blur would begin with a visible line. Before Android 12 there is no blur, so content fades out instead.
+ *
+ * This runs on every frame of a scroll, so each edge draws the content only once and builds all its blurs from that
+ * picture. The layers are recorded once per size; Android refreshes them when the content behind them moves.
  */
 @Composable
 fun Modifier.blurEdges(): Modifier {
     val top = LocalTopRoom.current + 20.dp
     val bottom = 136.dp + navigationBar()
-    val content = rememberGraphicsLayer()
-    val topLayers = BLUR_STOPS.map { rememberGraphicsLayer() }
-    val bottomLayers = BLUR_STOPS.map { rememberGraphicsLayer() }
-    return drawWithContent {
-        content.record { this@drawWithContent.drawContent() }
+    return drawWithCache {
+        val content = obtainGraphicsLayer()
         val from = round(top.toPx().coerceAtMost(size.height / 2))
         val to = round(size.height - bottom.toPx().coerceAtMost(size.height / 2))
-        clipRect(top = from, bottom = to) { drawLayer(content) }
-        drawEdge(content, topLayers, sharpY = from, borderY = 0f)
-        drawEdge(content, bottomLayers, sharpY = to, borderY = size.height)
+        val drawTop = blurredEdge(content, sharpY = from, borderY = 0f)
+        val drawBottom = blurredEdge(content, sharpY = to, borderY = size.height)
+        onDrawWithContent {
+            content.record { this@onDrawWithContent.drawContent() }
+            clipRect(top = from, bottom = to) { drawLayer(content) }
+            drawTop()
+            drawBottom()
+        }
     }
 }
 
-private fun ContentDrawScope.drawEdge(content: GraphicsLayer, layers: List<GraphicsLayer>, sharpY: Float, borderY: Float) {
-    val canBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    val at = listOf(0f) + if (canBlur) BLUR_STOPS.map { it.at } else listOf(1f)   // the first one is the sharp content
+/** Prepares the strip between [sharpY] and [borderY] and returns what draws it. */
+private fun CacheDrawScope.blurredEdge(content: GraphicsLayer, sharpY: Float, borderY: Float): DrawScope.() -> Unit {
+    val stops = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BLUR_STOPS else emptyList()
+    val at = listOf(0f) + stops.map { it.at }   // the first one is the sharp content
+    val strip = Rect(0f, minOf(sharpY, borderY), size.width, maxOf(sharpY, borderY))
     fun y(part: Float) = round(sharpY + (borderY - sharpY) * part)
+    fun scaled(width: Float, height: Float, scale: Float) = IntSize(ceil(width * scale).toInt(), ceil(height * scale).toInt())
 
-    // A stop is visible between its two neighbours. The masks add up to 1 everywhere, so nothing shows through twice.
-    fun masked(stop: Int, draw: (Rect) -> Unit) {
-        val before = at.getOrElse(stop - 1) { 0f }
-        val after = at.getOrElse(stop + 1) { 1f }
-        val zone = Rect(0f, minOf(y(before), y(after)), size.width, maxOf(y(before), y(after)))
-        val mask = Brush.verticalGradient(
-            before to if (stop == 0) Color.Black else Color.Transparent,
-            at[stop] to Color.Black,
-            after to if (stop == at.lastIndex) Color.Black else Color.Transparent,
-            startY = sharpY, endY = borderY
-        )
-        clipRect(top = zone.top, bottom = zone.bottom) {
-            drawContext.canvas.withSaveLayer(zone, Paint().apply { blendMode = BlendMode.Plus }) {
-                draw(zone)
-                drawRect(mask, zone.topLeft, zone.size, blendMode = BlendMode.DstIn)
-            }
-        }
+    // A stop is visible between its two neighbours.
+    val zones = at.indices.map { i ->
+        val before = y(at.getOrElse(i - 1) { 0f })
+        val after = y(at.getOrElse(i + 1) { 1f })
+        Rect(0f, minOf(before, after), size.width, maxOf(before, after))
     }
 
-    val strip = Rect(0f, minOf(sharpY, borderY), size.width, maxOf(sharpY, borderY))
-    drawContext.canvas.withSaveLayer(strip, Paint()) {
-        masked(0) { drawLayer(content) }
-        if (canBlur) BLUR_STOPS.forEachIndexed { i, stop ->
-            masked(i + 1) { zone ->
-                val layer = layers[i]
-                val radius = stop.radius.toPx() * stop.scale
-                layer.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-                layer.record(size = IntSize(ceil(size.width * stop.scale).toInt(), ceil(zone.height * stop.scale).toInt())) {
-                    scale(stop.scale, Offset.Zero) { translate(top = -zone.top) { drawLayer(content) } }
-                }
-                translate(top = zone.top) { scale(1f / stop.scale, Offset.Zero) { drawLayer(layer) } }
+    // The strip at full size, then at a half, a quarter and an eighth, each made from the one before.
+    val pictures = HashMap<Float, GraphicsLayer>()
+    fun picture(scale: Float): GraphicsLayer = pictures[scale] ?: run {
+        val larger = if (scale == 1f) null else picture(scale * 2)
+        obtainGraphicsLayer().apply {
+            compositingStrategy = CompositingStrategy.Offscreen   // keeps the pixels, so drawing it again is cheap
+            record(size = scaled(strip.width, strip.height, scale)) {
+                if (larger == null) translate(top = -strip.top) { drawLayer(content) }
+                else scale(0.5f, Offset.Zero) { drawLayer(larger) }
+            }
+        }.also { pictures[scale] = it }
+    }
+
+    val sharp = picture(1f)
+    val blurs = stops.mapIndexed { i, stop ->
+        val zone = zones[i + 1]
+        val top = strip.top + floor((zone.top - strip.top) / 8f) * 8f   // lands on a whole pixel at every scale
+        val source = picture(stop.scale)
+        val radius = stop.radius.toPx() * stop.scale
+        val layer = obtainGraphicsLayer().apply {
+            renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+            record(size = scaled(zone.width, zone.bottom - top, stop.scale)) {
+                translate(top = (strip.top - top) * stop.scale) { drawLayer(source) }
             }
         }
-        // Dimmed just as gradually, so the title and the menu stay readable on fully transparent glass.
-        val dim = Brush.verticalGradient(
-            0f to Color.Black, 0.3f to Color.Black.copy(alpha = 0.94f), 0.6f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.45f),
-            startY = sharpY, endY = borderY
-        )
-        drawRect(dim, strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+        Triple(layer, top, 1f / stop.scale)
+    }
+
+    fun DrawScope.drawStop(i: Int) = clipRect(top = zones[i].top, bottom = zones[i].bottom) {
+        if (i == 0) translate(top = strip.top) { drawLayer(sharp) }
+        else blurs[i - 1].let { (layer, top, zoom) -> translate(top = top) { scale(zoom, Offset.Zero) { drawLayer(layer) } } }
+    }
+
+    // Every second stop shares a mask, because their zones only touch. The two masks add up to 1 everywhere, so nothing
+    // shows through twice.
+    fun mask(first: Int) = Brush.verticalGradient(
+        *(at + 1f).mapIndexed { i, part ->
+            part to if (minOf(i, at.lastIndex) % 2 == first && (stops.isNotEmpty() || i == 0)) Color.Black else Color.Transparent
+        }.toTypedArray(),
+        startY = sharpY, endY = borderY
+    )
+    val masks = listOf(mask(0), mask(1))
+    // Dimmed just as gradually, so the title and the menu stay readable on fully transparent glass.
+    val dim = Brush.verticalGradient(
+        0f to Color.Black, 0.3f to Color.Black.copy(alpha = 0.94f), 0.6f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.45f),
+        startY = sharpY, endY = borderY
+    )
+    fun DrawScope.drawEverySecond(first: Int) {
+        for (i in first..at.lastIndex step 2) drawStop(i)
+        drawRect(masks[first], strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+    }
+    val plain = Paint()
+    val plus = Paint().apply { blendMode = BlendMode.Plus }
+    return {
+        clipRect(top = strip.top, bottom = strip.bottom) {
+            drawContext.canvas.withSaveLayer(strip, plain) {
+                drawEverySecond(0)
+                if (stops.isNotEmpty()) drawContext.canvas.withSaveLayer(strip, plus) { drawEverySecond(1) }
+                drawRect(dim, strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+            }
+        }
     }
 }
