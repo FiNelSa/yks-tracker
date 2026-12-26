@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.yks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.8.1"
+        versionCode = 10
+        versionName = "0.8.2"
     }
     // The key's path and password come from ~/.gradle/gradle.properties, never from this repository.
     // Without them the release build stays unsigned.
@@ -26,7 +26,15 @@ android {
             keyPassword = secret("yksKeyPassword") ?: storeSecret
         }
     }
-    buildTypes { release { signingConfig = signingConfigs.findByName("release") } }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+            // Compose is slow without R8's optimizations; this also drops unused library code from the APK.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
