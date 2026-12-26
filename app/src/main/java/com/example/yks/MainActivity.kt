@@ -103,6 +103,8 @@ private fun App(vm: AppViewModel) {
         vm.topicSections.flatMap { s -> s.topics.map { it.id to it.name } }.toMap()
     }
     val today = LocalDate.now()
+    val weeklyStudy = remember(studyMap, today) { weeklyTotals(studyMap, today) }
+    val weeklySolved = remember(solvedDays, today) { weeklyTotals(solvedDays.mapValues { it.value.values.sum().toLong() }, today) }
     val streakDays = remember(vm.sessions, vm.solved, today) { studyStreakDays(vm.sessions, vm.solved, today) }
     val daysToYks = remember(vm.yksDateEpochDay, today) { daysUntilYks(LocalDate.ofEpochDay(vm.yksDateEpochDay), today) }
 
@@ -153,6 +155,8 @@ private fun App(vm: AppViewModel) {
                         dailyStudyMinutesGoal = vm.dailyStudyMinutesGoal,
                         todaySolved = solvedDays[today]?.values?.sum() ?: 0,
                         dailyQuestionGoal = vm.dailyQuestionGoal,
+                        weeklyStudy = weeklyStudy,
+                        weeklySolved = weeklySolved,
                         onOpen = { vm.openExam(it) },
                         onDelete = { vm.toDelete = it }
                     )

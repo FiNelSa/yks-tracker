@@ -111,7 +111,7 @@ class Look(
     val fill = if (dark) Color(0xFF787880).copy(alpha = 0.28f) else Color(0xFF787880).copy(alpha = 0.12f)
     val solid = if (dark) Color(0xFF1C1C1E) else Color.White
     /** Selected chips and tonal buttons. */
-    val selected = accent.copy(alpha = if (dark) 0.34f else 0.18f).compositeOver(solid)
+    val selected = accent.copy(alpha = if (dark) 0.40f else 0.34f).compositeOver(solid)
     val danger = if (dark) Color(0xFFFF453A) else Color(0xFFD70015)
     val success = if (dark) Color(0xFF30D158) else Color(0xFF1E8E3E)
 }

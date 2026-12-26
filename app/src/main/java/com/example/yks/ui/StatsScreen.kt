@@ -1,6 +1,7 @@
 package com.example.yks.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -37,13 +38,16 @@ data class ExamStat(val id: Long, val label: String, val date: Long, val section
     val blank get() = sections.sumOf { it.blank }
     val netScore get() = net(correct, wrong)
 }
-data class NetSummary(val type: ExamType, val latest: Double, val best: Double, val average: Double, val count: Int)
+data class NetSummary(val type: ExamType, val latest: Double, val best: Double, val average: Double, val count: Int, val history: List<ExamStat>)
 
-/** One summary per exam type, because TYT nets go up to 120 and AYT nets only to 80. [exams] is newest first. */
+/**
+ * One summary per exam type, because TYT nets go up to 120 and AYT nets only to 80. [exams] is newest first;
+ * a summary's history holds its last 12 exams, oldest first.
+ */
 fun netSummaries(exams: List<ExamStat>): List<NetSummary> =
     exams.groupBy { it.type }.toSortedMap().map { (type, list) ->
         val nets = list.map { it.netScore }
-        NetSummary(type, nets.first(), nets.max(), nets.average(), nets.size)
+        NetSummary(type, nets.first(), nets.max(), nets.average(), nets.size, list.take(12).reversed())
     }
 
 @Composable
@@ -64,6 +68,8 @@ fun StatsScreen(
     dailyStudyMinutesGoal: Int = 120,
     todaySolved: Int = 0,
     dailyQuestionGoal: Int = 100,
+    weeklyStudy: List<Pair<LocalDate, Long>> = emptyList(),
+    weeklySolved: List<Pair<LocalDate, Long>> = emptyList(),
     onOpen: (ExamStat) -> Unit,
     onDelete: (ExamStat) -> Unit
 ) {
@@ -84,6 +90,16 @@ fun StatsScreen(
     }
 
     val look = LocalLook.current
+    val weekly: LazyListScope.() -> Unit = {
+        if ((weeklyStudy + weeklySolved).any { it.second > 0 }) item(key = "weekly", contentType = "weekly") {
+            AppleSectionHeader(tr("Last 8 weeks"))
+            AppleCard(Modifier.fillMaxWidth()) {
+                WeeklyChart(tr("Study time"), weeklyStudy) { durText(it) }
+                AppleDivider(Modifier.padding(horizontal = 16.dp))
+                WeeklyChart(tr("Solved questions"), weeklySolved) { "$it ${tr("questions")}" }
+            }
+        }
+    }
     LazyColumn(
         Modifier.fillMaxSize().padding(horizontal = 16.dp),
         contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp),
@@ -122,6 +138,7 @@ fun StatsScreen(
             }
         }
         if (exams.isEmpty()) {
+            weekly()
             item(key = "empty-state", contentType = "empty-state") {
                 AppleCard(Modifier.fillMaxWidth()) {
                     Text(
@@ -146,10 +163,15 @@ fun StatsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = look.label2
                         )
+                        if (s.history.size > 1) MiniChart("${examTypeLabel(s.type)} ${tr("Net")}", s.history.map { e ->
+                            val day = shortDay(Instant.ofEpochMilli(e.date).atZone(ZoneId.systemDefault()).toLocalDate())
+                            ChartPoint(day, "${e.label} · $day", e.netScore, num(e.netScore))
+                        }, bars = false, Modifier.padding(top = 4.dp))
                     }
                 }
             }
         }
+        weekly()
         if (topReasons.isNotEmpty() || topTopics.isNotEmpty()) {
             item(key = "mistake-insights", contentType = "mistake-insights") {
                 AppleSectionHeader(tr("Mistake breakdown"))
@@ -212,6 +234,15 @@ fun StatsScreen(
         }
     }
 }
+
+@Composable
+private fun WeeklyChart(title: String, weeks: List<Pair<LocalDate, Long>>, text: @Composable (Long) -> String) =
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.labelMedium, color = LocalLook.current.label2)
+        MiniChart(title, weeks.map { (monday, total) ->
+            ChartPoint(shortDay(monday), "${shortDay(monday)} – ${shortDay(monday.plusDays(6))}", total.toDouble(), text(total))
+        }, bars = true)
+    }
 
 @Composable
 fun ExamDetailScreen(e: ExamStat, onEdit: (String, LocalDate) -> Unit, onDelete: (ExamStat) -> Unit) {

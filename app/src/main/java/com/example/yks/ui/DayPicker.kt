@@ -15,6 +15,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun dayText(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("d MMM yyyy", LocalLang.current.locale))
 
+@Composable
+fun shortDay(day: LocalDate): String = day.format(DateTimeFormatter.ofPattern("d MMM", LocalLang.current.locale))
+
 /** Calendar dialog for one day. The Material picker counts in UTC, so days are converted there and back in UTC. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

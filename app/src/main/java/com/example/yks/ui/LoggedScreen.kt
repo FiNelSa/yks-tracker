@@ -8,6 +8,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -36,7 +37,6 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 /** Lessons in [rows] with their number of questions, most first. */
 fun lessonCounts(rows: List<LoggedRow>): List<Pair<String, Int>> =
@@ -72,8 +72,6 @@ fun LoggedScreen(
     val lessons = remember(inList) { lessonCounts(inList) }
     val lesson = pickedLesson.takeIf { id -> lessons.any { it.first == id } }   // the picked lesson may have run empty
     val shown = if (lesson == null) inList else inList.filter { it.sectionId == lesson }
-    val locale = LocalLang.current.locale
-    val dayFormat = remember(locale) { DateTimeFormatter.ofPattern("d MMM", locale) }
     val dialogRow = rows.firstOrNull { it.id == dialogId }
     val viewerRow = rows.firstOrNull { it.id == viewerId }
     val editMetaRow = rows.firstOrNull { it.id == editMetaId }
@@ -133,9 +131,12 @@ fun LoggedScreen(
                         Spacer(Modifier.width(12.dp))
                     } else Spacer(Modifier.width(6.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${lessonName(r.sectionId)} · ${tr("Q")}${r.number}",
-                            style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${r.label} · ${Instant.ofEpochMilli(r.date).atZone(ZoneId.systemDefault()).format(dayFormat)}", style = MaterialTheme.typography.bodySmall,
+                        Row {   // a long lesson name is shortened, never the question number
+                            Text(lessonName(r.sectionId), Modifier.weight(1f, fill = false),
+                                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(" · ${tr("Q")}${r.number}", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        }
+                        Text("${r.label} · ${shortDay(Instant.ofEpochMilli(r.date).atZone(ZoneId.systemDefault()).toLocalDate())}", style = MaterialTheme.typography.bodySmall,
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val metaParts = listOfNotNull(
                             tr(r.outcome.name.lowercase()),
@@ -145,7 +146,7 @@ fun LoggedScreen(
                         Text(metaParts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (list == Review.SKIPPED) TextButton({ onReview(r, Review.LOGGED) }) { Text(tr("Log")) }
+                    if (list == Review.SKIPPED) TextButton({ onReview(r, Review.LOGGED) }) { Text(tr("Add to review")) }
                     else {
                         IconButton({ editMetaId = r.id }) { Icon(Icons.Default.Edit, tr("Tag mistake")) }
                         if (list == Review.LOGGED) IconButton({ onReview(r, Review.LEARNED) }) {
@@ -231,7 +232,7 @@ fun LoggedScreen(
             containerColor = LocalLook.current.solid,
             title = { Text("${tr("Tag mistake")} · ${lessonName(editMetaRow.sectionId)} #${editMetaRow.number}") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Reason"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MISTAKE_REASONS.forEach { reason ->
