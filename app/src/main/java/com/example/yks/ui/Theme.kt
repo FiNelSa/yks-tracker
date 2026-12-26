@@ -389,7 +389,7 @@ fun AppleCard(
 @Composable
 fun AppleSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text.uppercase(),
+        text.uppercase(LocalLang.current.locale),
         modifier = modifier.padding(start = 12.dp, top = 4.dp, bottom = 2.dp),
         style = MaterialTheme.typography.labelSmall,
         color = LocalLook.current.label2,

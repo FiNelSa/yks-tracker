@@ -58,7 +58,7 @@ fun TopicsScreen(
                 AppleCard(Modifier.fillMaxWidth().appear(0)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                            Text(tr("covered").replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium, color = look.label2)
+                            Text(tr("covered").replaceFirstChar { it.uppercase(LocalLang.current.locale) }, style = MaterialTheme.typography.labelMedium, color = look.label2)
                             Text("${open.doneCount(done)} / ${open.topics.size}", style = MaterialTheme.typography.labelLarge, color = look.accent)
                         }
                         AppleProgressBar(

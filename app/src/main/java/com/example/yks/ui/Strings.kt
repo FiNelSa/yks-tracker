@@ -1,8 +1,13 @@
 package com.example.yks.ui
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
+import java.util.Locale
 
-enum class Lang(val code: String, val label: String) { EN("en", "English"), TR("tr", "Türkçe") }
+enum class Lang(val code: String, val label: String) {
+    EN("en", "English"), TR("tr", "Türkçe");
+    /** Needed when changing case: Turkish i becomes İ, not I. */
+    val locale: Locale = Locale.forLanguageTag(code)
+}
 val LocalLang = compositionLocalOf { Lang.EN }
 
 /** Wrap any English UI text in tr("..."); in Turkish mode it is looked up below, and unknown text is shown as-is. */
