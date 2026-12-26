@@ -17,12 +17,13 @@ android {
     // The key's path and password come from ~/.gradle/gradle.properties, never from this repository.
     // Without them the release build stays unsigned.
     fun secret(name: String) = providers.gradleProperty(name).orNull?.takeIf { it.isNotBlank() }
+    val storeSecret = secret("yksStorePassword") ?: secret("yksKeyPassword")   // usually the same, so filling in one is enough
     signingConfigs {
-        if (secret("yksStorePassword") != null) create("release") {
+        if (storeSecret != null) create("release") {
             storeFile = secret("yksKeystore")?.let { file(it) }
-            storePassword = secret("yksStorePassword")
+            storePassword = storeSecret
             keyAlias = secret("yksKeyAlias")
-            keyPassword = secret("yksKeyPassword") ?: secret("yksStorePassword")
+            keyPassword = secret("yksKeyPassword") ?: storeSecret
         }
     }
     buildTypes { release { signingConfig = signingConfigs.findByName("release") } }
