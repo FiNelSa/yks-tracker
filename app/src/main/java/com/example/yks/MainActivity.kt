@@ -257,7 +257,8 @@ private fun Shell(
                                 (fadeOut(tween(140)) + scaleOut(tween(180), targetScale = 0.992f))
                         }, label = "screen") { s ->
                             Box(when (s.tab) {
-                                Tab.ADD, Tab.CLOCK -> Modifier.padding(top = LocalTopRoom.current - 12.dp).navigationBarsPadding()   // fixed layouts
+                                Tab.CLOCK -> Modifier.padding(top = LocalTopRoom.current - 12.dp).navigationBarsPadding()   // fixed layout
+                                Tab.ADD -> Modifier.padding(top = LocalTopRoom.current - 12.dp)   // the optic form reaches the bottom of the screen
                                 Tab.TODO -> Modifier   // list and editor differ, so the screen decides
                                 else -> Modifier.blurEdges()
                             }.fillMaxSize()) { content(s) }

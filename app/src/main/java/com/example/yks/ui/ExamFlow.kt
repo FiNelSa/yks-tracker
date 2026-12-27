@@ -117,6 +117,7 @@ fun ExamFlow(
     val optic = st.mode == InputMode.OPTIC || st.editing
     val swipe = st.mode == InputMode.SWIPE
     val complete = next == -1 && !st.editing && (!optic || st.confirmed)
+    val form = optic && !complete   // the optic form uses the whole width and height, so its list can blur into the edge
     val toReview = if (complete) st.toReview() else emptyList()
     val reviewing = if (complete) st.nextToReview() else null
     val context = LocalContext.current
@@ -152,7 +153,8 @@ fun ExamFlow(
         if (photos.isNotEmpty()) scope.launch { photos.forEach { QuestionPhotos.delete(context, it) } }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val screen = if (form) Modifier.padding(top = 16.dp) else Modifier.navigationBarsPadding().padding(16.dp)
+    Column(Modifier.fillMaxSize().then(screen), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ExamType.values().forEach { t ->
                 FilterChip(st.examType == t, { onExamType(t) }, { Text(examTypeLabel(t)) })
@@ -164,7 +166,7 @@ fun ExamFlow(
         }
         Spacer(Modifier.height(12.dp))
         when {
-            !complete && optic -> OpticForm(slots, st, { discard(st.finishAnswers()) }, Modifier.weight(1f))
+            form -> OpticForm(slots, st, { discard(st.finishAnswers()) }, Modifier.weight(1f))
             !complete -> {
                 val s = slots[next]
                 Text("${tr("Step 1")} · ${a.count { it != null } + 1}/${slots.size}", style = MaterialTheme.typography.labelLarge)
@@ -269,7 +271,7 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, mo
     val left = st.answers.count { it == null }
 
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             pages.forEachIndexed { i, p ->
                 val sel = pager.currentPage == i
                 Text(tr(p.title), Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = 2.dp),
@@ -277,41 +279,42 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, mo
                     color = if (sel) look.accent else look.text.copy(alpha = 0.6f))
             }
         }
-        HorizontalPager(
-            state = pager,
-            modifier = Modifier.weight(1f),
-            pageSpacing = 12.dp,
-            key = { pages[it].title }
-        ) { pageIndex ->
-            val page = pages[pageIndex]
-            val hasEmpty = page.indices.any { st.answers[it] == null }
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-                item(key = "answered", contentType = "status") {
-                    Text("${page.indices.count { st.answers[it] != null }} / ${page.indices.size} ${tr("answered")} · ${tr("swipe sideways to change lesson")}",
-                        style = MaterialTheme.typography.bodySmall)
-                }
-                item(key = "bulk-actions", contentType = "actions") {
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.BLANK) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest blank"), maxLines = 1) }
-                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.CORRECT) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest correct"), maxLines = 1) }
-                        OutlinedButton({ st.fillEmpty(page.indices, Outcome.WRONG) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest wrong"), maxLines = 1) }
+        Box(Modifier.weight(1f)) {
+            HorizontalPager(
+                state = pager,
+                modifier = Modifier.fillMaxSize().blurEdges(top = 0.dp),
+                key = { pages[it].title }
+            ) { pageIndex ->
+                val page = pages[pageIndex]
+                val hasEmpty = page.indices.any { st.answers[it] == null }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, bottomRoom())) {
+                    item(key = "answered", contentType = "status") {
+                        Text("${page.indices.count { st.answers[it] != null }} / ${page.indices.size} ${tr("answered")} · ${tr("swipe sideways to change lesson")}",
+                            style = MaterialTheme.typography.bodySmall)
                     }
-                }
-                page.sections.forEach { section ->
-                    item(key = "section-${section.id}", contentType = "section-heading") {
-                        Text(section.name, style = MaterialTheme.typography.titleMedium)
+                    item(key = "bulk-actions", contentType = "actions") {
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton({ st.fillEmpty(page.indices, Outcome.BLANK) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest blank"), maxLines = 1) }
+                            OutlinedButton({ st.fillEmpty(page.indices, Outcome.CORRECT) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest correct"), maxLines = 1) }
+                            OutlinedButton({ st.fillEmpty(page.indices, Outcome.WRONG) }, Modifier.weight(1f), hasEmpty, contentPadding = PaddingValues(4.dp)) { Text(tr("Rest wrong"), maxLines = 1) }
+                        }
                     }
-                    section.indices.forEach { index ->
-                        val slot = slots[index]
-                        item(key = "question-${slot.sectionId}-${slot.number}", contentType = "question") {
-                            val answer = st.answers[index]
-                            Glass(Modifier.fillMaxWidth(), radius = 18.dp) {
-                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("${slot.number}", Modifier.width(40.dp))
-                                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        Bubble(tr("C"), answer == Outcome.CORRECT) { st.answers[index] = Outcome.CORRECT }
-                                        Bubble(tr("W"), answer == Outcome.WRONG) { st.answers[index] = Outcome.WRONG }
-                                        Bubble(tr("B"), answer == Outcome.BLANK) { st.answers[index] = Outcome.BLANK }
+                    page.sections.forEach { section ->
+                        item(key = "section-${section.id}", contentType = "section-heading") {
+                            Text(section.name, style = MaterialTheme.typography.titleMedium)
+                        }
+                        section.indices.forEach { index ->
+                            val slot = slots[index]
+                            item(key = "question-${slot.sectionId}-${slot.number}", contentType = "question") {
+                                val answer = st.answers[index]
+                                Glass(Modifier.fillMaxWidth(), radius = 18.dp) {
+                                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("${slot.number}", Modifier.width(40.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                            Bubble(tr("C"), answer == Outcome.CORRECT) { st.answers[index] = Outcome.CORRECT }
+                                            Bubble(tr("W"), answer == Outcome.WRONG) { st.answers[index] = Outcome.WRONG }
+                                            Bubble(tr("B"), answer == Outcome.BLANK) { st.answers[index] = Outcome.BLANK }
+                                        }
                                     }
                                 }
                             }
@@ -319,9 +322,9 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, mo
                     }
                 }
             }
-        }
-        Button(onFinish, Modifier.fillMaxWidth().padding(end = menuGap(28.dp)), enabled = left == 0) {
-            Text(if (left == 0) tr("Continue to review") else "$left ${tr("unanswered")}")
+            Button(onFinish, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp).fillMaxWidth().padding(end = menuGap(28.dp)), enabled = left == 0) {
+                Text(if (left == 0) tr("Continue to review") else "$left ${tr("unanswered")}")
+            }
         }
     }
 }

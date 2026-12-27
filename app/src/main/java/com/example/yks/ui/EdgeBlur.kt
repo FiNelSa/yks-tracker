@@ -60,21 +60,21 @@ private val BLUR_STOPS = listOf(
  *
  * This runs on every frame of a scroll, so each edge draws the content only once and builds all its blurs from that
  * picture. The layers are recorded once per size; Android refreshes them when the content behind them moves.
+ * Pass 0 as [top] for a list that starts below fixed controls: only its bottom is blurred.
  */
 @Composable
-fun Modifier.blurEdges(): Modifier {
-    val top = LocalTopRoom.current + 20.dp
+fun Modifier.blurEdges(top: Dp = LocalTopRoom.current + 20.dp): Modifier {
     val bottom = 136.dp + navigationBar()
     return drawWithCache {
         val content = obtainGraphicsLayer()
         val from = round(top.toPx().coerceAtMost(size.height / 2))
         val to = round(size.height - bottom.toPx().coerceAtMost(size.height / 2))
-        val drawTop = blurredEdge(content, sharpY = from, borderY = 0f)
+        val drawTop = if (from > 0f) blurredEdge(content, sharpY = from, borderY = 0f) else null
         val drawBottom = blurredEdge(content, sharpY = to, borderY = size.height)
         onDrawWithContent {
             content.record { this@onDrawWithContent.drawContent() }
             clipRect(top = from, bottom = to) { drawLayer(content) }
-            drawTop()
+            drawTop?.invoke(this)
             drawBottom()
         }
     }
