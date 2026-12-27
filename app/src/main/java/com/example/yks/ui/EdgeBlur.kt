@@ -54,37 +54,46 @@ private val BLUR_STOPS = listOf(
     BlurStop(6.dp, 0.47f, 0.25f), BlurStop(12.dp, 0.64f, 0.125f), BlurStop(24.dp, 0.88f, 0.125f)
 )
 
+/** How far the soft blur at the top takes to grow. */
+private val SOFT_REACH = 56.dp
+
 /**
  * Content melts into a blur towards the top and bottom of the screen. The gradient is cross-faded from [BLUR_STOPS],
  * because one blur would begin with a visible line. Before Android 12 there is no blur, so content fades out instead.
  *
  * This runs on every frame of a scroll, so each edge draws the content only once and builds all its blurs from that
  * picture. The layers are recorded once per size; Android refreshes them when the content behind them moves.
- * Pass 0 as [top] for a list that starts below fixed controls: only its bottom is blurred.
+ * The bottom blur gets stronger all the way. The top one is soft: it is complete after [SOFT_REACH] and stays like that,
+ * so the content is still seen passing behind the title. Set [top] just below the lowest control floating over the list.
  */
 @Composable
-fun Modifier.blurEdges(top: Dp = LocalTopRoom.current + 20.dp): Modifier {
+fun Modifier.blurEdges(top: Dp = LocalTopRoom.current + 8.dp): Modifier {
     val bottom = 136.dp + navigationBar()
     return drawWithCache {
         val content = obtainGraphicsLayer()
-        val from = round(top.toPx().coerceAtMost(size.height / 2))
-        val to = round(size.height - bottom.toPx().coerceAtMost(size.height / 2))
-        val drawTop = if (from > 0f) blurredEdge(content, sharpY = from, borderY = 0f) else null
-        val drawBottom = blurredEdge(content, sharpY = to, borderY = size.height)
+        val from = round(top.toPx().coerceAtMost(size.height * 0.75f))
+        val to = round(size.height - bottom.toPx().coerceAtMost((size.height - from) / 2))
+        val drawTop = blurredEdge(content, sharpY = from, borderY = 0f, soft = true)
+        val drawBottom = blurredEdge(content, sharpY = to, borderY = size.height, soft = false)
         onDrawWithContent {
             content.record { this@onDrawWithContent.drawContent() }
             clipRect(top = from, bottom = to) { drawLayer(content) }
-            drawTop?.invoke(this)
+            drawTop()
             drawBottom()
         }
     }
 }
 
 /** Prepares the strip between [sharpY] and [borderY] and returns what draws it. */
-private fun CacheDrawScope.blurredEdge(content: GraphicsLayer, sharpY: Float, borderY: Float): DrawScope.() -> Unit {
-    val stops = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) BLUR_STOPS else emptyList()
-    val at = listOf(0f) + stops.map { it.at }   // the first one is the sharp content
+private fun CacheDrawScope.blurredEdge(content: GraphicsLayer, sharpY: Float, borderY: Float, soft: Boolean): DrawScope.() -> Unit {
+    val stops = when {
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> emptyList()
+        soft -> BLUR_STOPS.dropLast(2)   // the strongest blurs are only a haze, and nothing seems to move
+        else -> BLUR_STOPS
+    }
     val strip = Rect(0f, minOf(sharpY, borderY), size.width, maxOf(sharpY, borderY))
+    val reach = if (soft) (SOFT_REACH.toPx() / strip.height).coerceAtMost(1f) else 1f   // the part of the way where the blur grows
+    val at = listOf(0f) + stops.map { it.at * reach }   // the first one is the sharp content
     fun y(part: Float) = round(sharpY + (borderY - sharpY) * part)
     fun scaled(width: Float, height: Float, scale: Float) = IntSize(ceil(width * scale).toInt(), ceil(height * scale).toInt())
 
@@ -138,8 +147,13 @@ private fun CacheDrawScope.blurredEdge(content: GraphicsLayer, sharpY: Float, bo
     )
     val masks = listOf(mask(0), mask(1))
     // Dimmed just as gradually, so the title and the menu stay readable on fully transparent glass.
+    val (some, more, end) = when {
+        !soft -> listOf(0.94f, 0.7f, 0.45f)
+        stops.isEmpty() -> listOf(0.7f, 0.3f, 0f)   // without blur, the controls are only readable with nothing behind them
+        else -> listOf(0.8f, 0.42f, 0.35f)
+    }
     val dim = Brush.verticalGradient(
-        0f to Color.Black, 0.3f to Color.Black.copy(alpha = 0.94f), 0.6f to Color.Black.copy(alpha = 0.7f), 1f to Color.Black.copy(alpha = 0.45f),
+        0f to Color.Black, 0.3f * reach to Color.Black.copy(alpha = some), 0.6f * reach to Color.Black.copy(alpha = more), reach to Color.Black.copy(alpha = end),
         startY = sharpY, endY = borderY
     )
     fun DrawScope.drawEverySecond(first: Int) {

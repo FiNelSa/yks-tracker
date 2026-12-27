@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -117,7 +118,7 @@ fun ExamFlow(
     val optic = st.mode == InputMode.OPTIC || st.editing
     val swipe = st.mode == InputMode.SWIPE
     val complete = next == -1 && !st.editing && (!optic || st.confirmed)
-    val form = optic && !complete   // the optic form uses the whole width and height, so its list can blur into the edge
+    val form = optic && !complete   // fills the whole screen; everything else is a fixed layout
     val toReview = if (complete) st.toReview() else emptyList()
     val reviewing = if (complete) st.nextToReview() else null
     val context = LocalContext.current
@@ -153,8 +154,8 @@ fun ExamFlow(
         if (photos.isNotEmpty()) scope.launch { photos.forEach { QuestionPhotos.delete(context, it) } }
     }
 
-    val screen = if (form) Modifier.padding(top = 16.dp) else Modifier.navigationBarsPadding().padding(16.dp)
-    Column(Modifier.fillMaxSize().then(screen), horizontalAlignment = Alignment.CenterHorizontally) {
+    val controls = @Composable {
+        Spacer(Modifier.height(LocalTopRoom.current + 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             ExamType.values().forEach { t ->
                 FilterChip(st.examType == t, { onExamType(t) }, { Text(examTypeLabel(t)) })
@@ -165,8 +166,11 @@ fun ExamFlow(
             InputMode.values().forEach { m -> FilterChip(st.mode == m, { st.changeMode(m) }, { Text(tr(m.label)) }) }
         }
         Spacer(Modifier.height(12.dp))
+    }
+    if (form) OpticForm(slots, st, { discard(st.finishAnswers()) }, controls)
+    else Column(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        controls()
         when {
-            form -> OpticForm(slots, st, { discard(st.finishAnswers()) }, Modifier.weight(1f))
             !complete -> {
                 val s = slots[next]
                 Text("${tr("Step 1")} · ${a.count { it != null } + 1}/${slots.size}", style = MaterialTheme.typography.labelLarge)
@@ -253,9 +257,12 @@ private fun CorrectionRow(st: ExamState, onUndo: () -> Unit) = Row(horizontalArr
     TextButton({ st.editing = true }) { Text(tr("Edit answers")) }
 }
 
-/** Answer sheet: swipe sideways between Turkish / Social / Math / Science; tap C, W or B per question, or fill the rest of a page at once. */
+/**
+ * Answer sheet: swipe sideways between Turkish / Social / Math / Science; tap C, W or B per question, or fill the rest of a page at once.
+ * The questions scroll up behind [controls] and the lesson names to the top of the screen.
+ */
 @Composable
-private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, modifier: Modifier) {
+private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, controls: @Composable () -> Unit) {
     val look = LocalLook.current
     val pages = remember(slots) {
         OPTIC_PAGES.mapNotNull { (title, ids) ->
@@ -270,24 +277,32 @@ private fun OpticForm(slots: List<Slot>, st: ExamState, onFinish: () -> Unit, mo
     val scope = rememberCoroutineScope()
     val left = st.answers.count { it == null }
 
-    Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            pages.forEachIndexed { i, p ->
-                val sel = pager.currentPage == i
-                Text(tr(p.title), Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = 2.dp),
-                    style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                    color = if (sel) look.accent else look.text.copy(alpha = 0.6f))
+    Scaffold(
+        topBar = {
+            Column(Modifier.fillMaxWidth().pointerInput(Unit) {}, horizontalAlignment = Alignment.CenterHorizontally) {   // taps never reach the questions behind
+                controls()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    pages.forEachIndexed { i, p ->
+                        val sel = pager.currentPage == i
+                        Text(tr(p.title), Modifier.weight(1f).clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(vertical = 8.dp, horizontal = 2.dp),
+                            style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false, textAlign = TextAlign.Center, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                            color = if (sel) look.accent else look.text.copy(alpha = 0.6f))
+                    }
+                }
             }
-        }
-        Box(Modifier.weight(1f)) {
+        },
+        containerColor = Color.Transparent, contentColor = LocalContentColor.current, contentWindowInsets = WindowInsets(0.dp)
+    ) { room ->
+        val head = room.calculateTopPadding()
+        Box(Modifier.fillMaxSize()) {
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.fillMaxSize().blurEdges(top = 0.dp),
+                modifier = Modifier.fillMaxSize().blurEdges(top = head + 20.dp),
                 key = { pages[it].title }
             ) { pageIndex ->
                 val page = pages[pageIndex]
                 val hasEmpty = page.indices.any { st.answers[it] == null }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, bottomRoom())) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(16.dp, head + 12.dp, 16.dp, bottomRoom())) {
                     item(key = "answered", contentType = "status") {
                         Text("${page.indices.count { st.answers[it] != null }} / ${page.indices.size} ${tr("answered")} · ${tr("swipe sideways to change lesson")}",
                             style = MaterialTheme.typography.bodySmall)

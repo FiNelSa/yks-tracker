@@ -258,8 +258,7 @@ private fun Shell(
                         }, label = "screen") { s ->
                             Box(when (s.tab) {
                                 Tab.CLOCK -> Modifier.padding(top = LocalTopRoom.current - 12.dp).navigationBarsPadding()   // fixed layout
-                                Tab.ADD -> Modifier.padding(top = LocalTopRoom.current - 12.dp)   // the optic form reaches the bottom of the screen
-                                Tab.TODO -> Modifier   // list and editor differ, so the screen decides
+                                Tab.ADD, Tab.TODO -> Modifier   // has both lists and fixed layouts, so the screen decides
                                 else -> Modifier.blurEdges()
                             }.fillMaxSize()) { content(s) }
                         }
