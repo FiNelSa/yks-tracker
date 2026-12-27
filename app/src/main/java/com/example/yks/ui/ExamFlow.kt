@@ -167,7 +167,8 @@ fun ExamFlow(
         }
         Spacer(Modifier.height(12.dp))
     }
-    if (form) OpticForm(slots, st, { discard(st.finishAnswers()) }, controls)
+    // Each exam type gets a form of its own. A reused pager mixes old and new pages for a moment and crashes.
+    if (form) key(slots) { OpticForm(slots, st, { discard(st.finishAnswers()) }, controls) }
     else Column(Modifier.fillMaxSize().navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         controls()
         when {
