@@ -65,6 +65,7 @@ fun LoggedScreen(
     var viewerId by rememberSaveable { mutableLongStateOf(-1L) }
     var dialogId by rememberSaveable { mutableLongStateOf(-1L) }
     var editMetaId by rememberSaveable { mutableLongStateOf(-1L) }
+    var topicPickId by rememberSaveable { mutableLongStateOf(-1L) }
     var photoError by remember { mutableStateOf(false) }
     var list by rememberSaveable { mutableStateOf(Review.LOGGED) }
     var pickedLesson by rememberSaveable { mutableStateOf<String?>(null) }
@@ -75,6 +76,7 @@ fun LoggedScreen(
     val dialogRow = rows.firstOrNull { it.id == dialogId }
     val viewerRow = rows.firstOrNull { it.id == viewerId }
     val editMetaRow = rows.firstOrNull { it.id == editMetaId }
+    val topicPickRow = rows.firstOrNull { it.id == topicPickId }
     val topicNames = remember(sections) {
         sections.flatMap { s -> s.topics.map { it.id to it.name } }.toMap()
     }
@@ -146,7 +148,10 @@ fun LoggedScreen(
                         Text(metaParts.joinToString(" · "), style = MaterialTheme.typography.bodySmall,
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (list == Review.SKIPPED) TextButton({ onReview(r, Review.LOGGED) }) { Text(tr("Add to review")) }
+                    if (list == Review.SKIPPED) TextButton({
+                        onReview(r, Review.LOGGED)
+                        if (r.topicId == null && sections.any { it.id == r.sectionId && it.topics.isNotEmpty() }) topicPickId = r.id
+                    }) { Text(tr("Add to review")) }
                     else {
                         IconButton({ editMetaId = r.id }) { Icon(Icons.Default.Edit, tr("Tag mistake")) }
                         if (list == Review.LOGGED) IconButton({ onReview(r, Review.LEARNED) }) {
@@ -220,6 +225,13 @@ fun LoggedScreen(
             onDismissRequest = { dialogId = -1L; photoError = false }
         )
     }
+
+    if (topicPickRow != null) TopicPickerDialog(
+        "${lessonName(topicPickRow.sectionId)} #${topicPickRow.number}",
+        sections.firstOrNull { it.id == topicPickRow.sectionId }?.topics.orEmpty(),
+        onPick = { onMetaChange(topicPickRow, it, topicPickRow.reason); topicPickId = -1L },
+        onSkip = { topicPickId = -1L }
+    )
 
     if (editMetaRow != null) {
         val sectionTopics = remember(sections, editMetaRow.sectionId) {

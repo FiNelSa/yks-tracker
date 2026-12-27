@@ -39,6 +39,15 @@ class ExamStateTest {
     }
 
     @Test
+    fun undoForgetsTheTopicPickedForTheQuestion() {
+        val st = answered()
+        st.review(0, Review.LOGGED); st.topicIds[0] = "math:Sets"; st.reasons[0] = "Careless error"
+        st.undoReview()
+        assertTrue(st.topicIds.isEmpty())
+        assertTrue(st.reasons.isEmpty())
+    }
+
+    @Test
     fun editingAnswersKeepsReviewsExceptForQuestionsThatAreNowCorrect() {
         val st = answered()
         st.review(0, Review.LOGGED); st.photos[0] = "/q0.jpg"

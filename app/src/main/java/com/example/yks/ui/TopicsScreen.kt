@@ -19,6 +19,7 @@ private fun Section.doneCount(done: Set<String>) = topics.count { it.id in done 
 fun TopicsScreen(
     sections: List<Section>,
     done: Set<String>,
+    mistakes: Map<String, MistakeCount>,
     openId: String?,
     onOpen: (String) -> Unit,
     onToggle: (String, Boolean) -> Unit
@@ -38,7 +39,7 @@ fun TopicsScreen(
                 AppleCard(Modifier.fillMaxWidth().appear(0)) {
                     tyt.forEachIndexed { i, s ->
                         if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
-                        FolderRow(s, done, onOpen)
+                        FolderRow(s, done, mistakes, onOpen)
                     }
                 }
             }
@@ -49,7 +50,7 @@ fun TopicsScreen(
                 AppleCard(Modifier.fillMaxWidth().appear(1)) {
                     ayt.forEachIndexed { i, s ->
                         if (i > 0) AppleDivider(Modifier.padding(start = 16.dp))
-                        FolderRow(s, done, onOpen)
+                        FolderRow(s, done, mistakes, onOpen)
                     }
                 }
             }
@@ -88,6 +89,7 @@ fun TopicsScreen(
                             ) {
                                 Checkbox(checked = t.id in done, onCheckedChange = { onToggle(t.id, it) })
                                 Text(t.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                MistakeCountText(mistakes[t.id] ?: MistakeCount(), Modifier.padding(end = 8.dp))
                             }
                         }
                     }
@@ -98,7 +100,7 @@ fun TopicsScreen(
 }
 
 @Composable
-private fun FolderRow(s: Section, done: Set<String>, onOpen: (String) -> Unit) {
+private fun FolderRow(s: Section, done: Set<String>, mistakes: Map<String, MistakeCount>, onOpen: (String) -> Unit) {
     val look = LocalLook.current
     val n = s.doneCount(done)
     Row(
@@ -110,7 +112,8 @@ private fun FolderRow(s: Section, done: Set<String>, onOpen: (String) -> Unit) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text(s.name, style = MaterialTheme.typography.titleMedium)
+                Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                MistakeCountText(s.mistakeTotal(mistakes), Modifier.padding(horizontal = 10.dp))
                 Text("$n/${s.topics.size}  ›", style = MaterialTheme.typography.labelMedium, color = look.label2)
             }
             AppleProgressBar(

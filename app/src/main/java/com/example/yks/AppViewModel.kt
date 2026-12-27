@@ -18,6 +18,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.Room
 import androidx.room.withTransaction
 import com.example.yks.data.AppDb
+import com.example.yks.data.AYT_SECTIONS
+import com.example.yks.data.TYT_SECTIONS
 import com.example.yks.data.BackupManager
 import com.example.yks.data.BackupPayload
 import com.example.yks.data.BackupSettings
@@ -75,8 +77,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Room.databaseBuilder(app, AppDb::class.java, "yks.db")
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build()
     private val prefs = app.getSharedPreferences("yks", Context.MODE_PRIVATE)
-    private val tytOrder = listOf("tr", "hist", "geo", "phil", "rel", "math", "phy", "chem", "bio")
-    private val aytOrder = listOf("amath", "aphy", "achem", "abio")
     private val dao: ExamDao get() = db.dao()
 
     var hue by mutableStateOf(prefs.getFloat("hue", 211f)); private set
@@ -96,10 +96,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val topicSections: List<Section> by derivedStateOf { tyt + ayt }
     val names: Map<String, String> by derivedStateOf { (tyt + ayt).associate { it.id to it.name } }
     private val tytSlots: List<Slot> by derivedStateOf {
-        tyt.sortedBy { tytOrder.indexOf(it.id) }.flatMap { s -> (1..s.questions).map { Slot(s.id, s.name, it) } }
+        tyt.sortedBy { TYT_SECTIONS.indexOf(it.id) }.flatMap { s -> (1..s.questions).map { Slot(s.id, s.name, it) } }
     }
     private val aytSlots: List<Slot> by derivedStateOf {
-        ayt.sortedBy { aytOrder.indexOf(it.id) }.flatMap { s -> (1..s.questions).map { Slot(s.id, s.name, it) } }
+        ayt.sortedBy { AYT_SECTIONS.indexOf(it.id) }.flatMap { s -> (1..s.questions).map { Slot(s.id, s.name, it) } }
     }
     fun slotsFor(type: ExamType): List<Slot> = when (type) {
         ExamType.TYT -> tytSlots

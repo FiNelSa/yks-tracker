@@ -78,6 +78,7 @@ internal val TR_PAIRS = listOf(
     "Question photo" to "Soru fotoğrafı", "Close" to "Kapat", "Remove from logged" to "Kayıtlılardan çıkar",
     "Knowledge gap" to "Bilgi eksiği", "Careless error" to "Dikkat hatası",
     "Time pressure" to "Süre yetersizliği", "Misread question" to "Soruyu yanlış okuma",
+    "Which topic?" to "Hangi konu?", "more" to "konu daha",
     "Tag mistake" to "Hatayı etiketle", "Reason" to "Neden", "Topic" to "Konu",
     "Mistake breakdown" to "Hata dağılımı", "Weakest topics" to "En zayıf konular",
     "YKS countdown" to "YKS geri sayım", "days left" to "gün kaldı",

@@ -57,7 +57,7 @@ class ExamState(initialMode: InputMode = InputMode.SWIPE, n: Int = 0) {
     /** Reopens the question reviewed last. Returns its photo, which is no longer needed. */
     fun undoReview(): String? {
         val slot = reviewed.removeLastOrNull() ?: return null
-        reviews.remove(slot)
+        reviews.remove(slot); topicIds.remove(slot); reasons.remove(slot)
         return photos.remove(slot)
     }
 
@@ -108,6 +108,7 @@ private data class OpticPage(val title: String, val sections: List<OpticSection>
 fun ExamFlow(
     slots: List<Slot>,
     st: ExamState,
+    sections: List<Section> = emptyList(),
     onExamType: (ExamType) -> Unit = { st.examType = it },
     onDone: (String, ExamType, List<Pair<Slot, QuestionResult>>) -> Unit
 ) {
@@ -120,7 +121,9 @@ fun ExamFlow(
     val reviewing = if (complete) st.nextToReview() else null
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var topicSlot by rememberSaveable { mutableIntStateOf(-1) }
     var photoSlot by rememberSaveable { mutableIntStateOf(-1) }
+    fun topicsOf(i: Int) = sections.firstOrNull { it.id == slots.getOrNull(i)?.sectionId }?.topics.orEmpty()
     var photoError by remember { mutableStateOf(false) }
     val attach = rememberQuestionPhotoAttach(
         onPhoto = { path ->
@@ -136,11 +139,11 @@ fun ExamFlow(
         },
         onError = { photoError = true }
     )
-    // Logging happens immediately; the photo prompt opens afterwards so skipping never blocks review.
+    // Logging happens immediately; topic and photo are asked afterwards, so skipping them never blocks review.
     fun logQuestion(i: Int) {
         st.review(i, Review.LOGGED)
         photoError = false
-        photoSlot = i
+        if (topicsOf(i).isEmpty()) photoSlot = i else topicSlot = i
     }
     fun skipQuestion(i: Int) {
         st.review(i, Review.SKIPPED)
@@ -218,6 +221,12 @@ fun ExamFlow(
                     enabled = st.name.isNotBlank()) { Text(tr("Save exam")) }
             }
         }
+    }
+
+    if (topicSlot in slots.indices) {
+        val i = topicSlot
+        fun next() { topicSlot = -1; photoSlot = i }
+        TopicPickerDialog("${slots[i].sectionName} #${slots[i].number}", topicsOf(i), onPick = { st.topicIds[i] = it; next() }, onSkip = { next() })
     }
 
     val target = photoSlot.takeIf { it in slots.indices }

@@ -104,6 +104,7 @@ private fun App(vm: AppViewModel) {
     val topicNames = remember(vm.topicSections) {
         vm.topicSections.flatMap { s -> s.topics.map { it.id to it.name } }.toMap()
     }
+    val topicMistakes = remember(vm.mistakes) { topicMistakes(vm.mistakes) }
     val today = LocalDate.now()
     val weeklyStudy = remember(studyMap, today) { weeklyTotals(studyMap, today) }
     val weeklySolved = remember(solvedDays, today) { weeklyTotals(solvedDays.mapValues { it.value.values.sum().toLong() }, today) }
@@ -163,10 +164,10 @@ private fun App(vm: AppViewModel) {
                         onDelete = { vm.toDelete = it }
                     )
                 }
-                Tab.ADD -> ExamFlow(vm.slots, vm.exam, onExamType = { vm.changeExamType(it) }) { name, type, rows -> vm.saveExam(name, type, rows) }
+                Tab.ADD -> ExamFlow(vm.slots, vm.exam, vm.topicSections, onExamType = { vm.changeExamType(it) }) { name, type, rows -> vm.saveExam(name, type, rows) }
                 Tab.NET -> NetScreen()
-                Tab.TOPICS -> if (!vm.topicsLoaded) ListSkeleton() else TopicsScreen(vm.topicSections, vm.done, s.topicId, { vm.openTopic(it) }) { key, v -> vm.setTopic(key, v) }
-                Tab.QUESTIONS -> QuestionsScreen(vm.solved) { day, lesson, count -> vm.saveSolved(day, lesson, count) }
+                Tab.TOPICS -> if (!vm.topicsLoaded) ListSkeleton() else TopicsScreen(vm.topicSections, vm.done, topicMistakes, s.topicId, { vm.openTopic(it) }) { key, v -> vm.setTopic(key, v) }
+                Tab.QUESTIONS -> QuestionsScreen(vm.solved, vm.topicSections, topicMistakes) { day, lesson, count -> vm.saveSolved(day, lesson, count) }
                 Tab.TODO -> if (!vm.todoLoaded) ListSkeleton() else TodoScreen(vm.todoNotes, vm::saveNote, vm::toggleNote, vm::deleteNote)
                 Tab.CLOCK -> ClockScreen(vm.clock24, studyMap[today] ?: 0L, daysToYks) { vm.pickLesson = true }
                 Tab.CALENDAR -> if (!vm.statsLoaded) ListSkeleton() else CalendarScreen(studyMap, lessonMap, examDays, solvedDays)
