@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.yks"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.8.2"
+        versionCode = 11
+        versionName = "0.8.3"
     }
     // The key's path and password come from ~/.gradle/gradle.properties, never from this repository.
     // Without them the release build stays unsigned.
